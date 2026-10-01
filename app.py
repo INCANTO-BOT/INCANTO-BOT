@@ -13,14 +13,16 @@ Variables de entorno (Render → Environment):
 Opcionales:
   CLAUDE_MODEL       modelo a usar (por defecto claude-sonnet-5)
   ASESOR_NUMERO      número (con 57) al que se avisa cuando un cliente pide humano
+  WABA_ID            ID de la cuenta de WhatsApp Business (para listar las plantillas
+                     aprobadas en el panel y poder iniciar conversaciones)
   FOLLOWUP_HORAS     horas de silencio antes del mensaje de seguimiento (3)
   PAUSA_ASESOR_HORAS horas que el bot se calla cuando un asesor responde (2)
   CATALOGO_PDF_URL   link público a un PDF del catálogo (si hay catalogo.pdf en
                      el repositorio, se usa ese automáticamente)
   CATALOGO_WEB_URL   archivo de productos de la página web (por defecto
-                     www.incantoperfumeria.com/catalogo-data.js). El bot lo relee
-                     cada CATALOGO_SYNC_HORAS horas (6) y al arrancar, así lo que
-                     se activa o desactiva en la web se refleja en el bot.
+                     www.incantoperfumeria.com/catalogo-data.js). El bot lo lee
+                     solo cuando pulsas "Actualizar ahora" en el panel (y una
+                     única vez al arrancar si nunca se ha leído).
 """
 
 import os
@@ -30,6 +32,7 @@ import io
 import json
 import time
 import html
+import base64
 import threading
 import traceback
 from contextlib import contextmanager
@@ -61,7 +64,6 @@ VENTANA_24H = 24 * 3600      # WhatsApp solo permite texto libre 24 h después d
 ETIQUETAS = ["nuevo", "interesado", "cotizó", "compró", "pide asesor", "frío"]
 ORIGENES = ["WhatsApp", "Isla Villacentro", "Página web", "Otro"]
 CATALOGO_WEB_URL = os.getenv("CATALOGO_WEB_URL", "https://www.incantoperfumeria.com/catalogo-data.js")
-CATALOGO_SYNC_HORAS = float(os.getenv("CATALOGO_SYNC_HORAS", "6"))   # cada cuántas horas se relee la web
 
 API_URL = f"https://graph.facebook.com/v21.0/{PHONE_NUMBER_ID}/messages"
 claude = Anthropic(api_key=ANTHROPIC_API_KEY)
@@ -280,6 +282,13 @@ REGLAS
   del link de la web incluye la etiqueta exacta [PDF] al final: el sistema le
   adjunta el catálogo en PDF automáticamente (si está disponible). Úsala solo
   una vez por conversación.
+- IMÁGENES: si el cliente envía un pantallazo de pago, lee con cuidado el
+  valor, la entidad, la fecha y el número de comprobante, confírmalos en una
+  línea ("Veo tu transferencia de $98.000 por Bancolombia") y di que el equipo
+  lo verifica y despacha. Si el valor no cuadra con lo cotizado, dilo con
+  amabilidad y pregunta. Si envía la foto de un perfume, identifica la marca y
+  la referencia que se ve y ofrece de una vez la esencia inspirada equivalente
+  del catálogo con su precio; si no la manejas, ofrece 2 parecidas.
 - Responde siempre en español colombiano. Formatea precios así: $68.000.
 - FORMATO DE WHATSAPP: para negrita usa UN solo asterisco (*así*), nunca dos.
   No uses títulos con #, ni tablas, ni formato Markdown.
@@ -445,16 +454,31 @@ def sincronizar_catalogo(forzar: bool = False) -> dict:
     return dict(CATALOGO_ESTADO)
 
 
+# Contexto de ventas: texto que el equipo edita desde el panel (promociones del
+# momento, horarios especiales, cómo responder ciertas cosas). Se suma a las
+# instrucciones del bot sin tocar el código.
+CONTEXTO_ESTADO = {"texto": "", "ts": 0}
+
+
+def cargar_contexto():
+    try:
+        f = q("SELECT valor, ts FROM config WHERE clave='contexto_ventas'", (), "one")
+        if f:
+            CONTEXTO_ESTADO.update(texto=f["valor"] or "", ts=f["ts"] or 0)
+    except Exception as e:
+        print("Aviso al leer el contexto de ventas:", e)
+
+
 def system_prompt() -> str:
     with _catalogo_lock:
         catalogo = CATALOGO_ESTADO["texto"]
-    return SYSTEM_PROMPT + INFO_NEGOCIO.replace("{CATALOGO}", catalogo)
+    extra = CONTEXTO_ESTADO["texto"].strip()
+    base = SYSTEM_PROMPT + INFO_NEGOCIO.replace("{CATALOGO}", catalogo)
+    if extra:
+        base += ("\n\nINDICACIONES ACTUALES DEL EQUIPO DE VENTAS (prevalecen sobre lo anterior "
+                 "si se contradicen, salvo el catálogo de referencias):\n" + extra)
+    return base
 
-
-def hilo_catalogo():
-    while True:
-        time.sleep(CATALOGO_SYNC_HORAS * 3600)
-        sincronizar_catalogo()
 
 # ===============================================================
 # Base de datos: Postgres (Neon) si hay DATABASE_URL, si no SQLite
@@ -577,8 +601,27 @@ def crear_tablas():
         clave TEXT PRIMARY KEY,
         valor TEXT,
         ts DOUBLE PRECISION)""")
+    # Archivos que envían los clientes (comprobantes, fotos, notas de voz).
+    # Se guardan en la base de datos porque Meta borra los archivos a los pocos días.
+    q("""CREATE TABLE IF NOT EXISTS media (
+        id TEXT PRIMARY KEY,
+        numero TEXT,
+        ts DOUBLE PRECISION,
+        tipo TEXT,
+        mime TEXT,
+        nombre TEXT,
+        datos TEXT)""")
+    for col, tipo in (("media_id", "TEXT"), ("media_tipo", "TEXT")):
+        try:
+            if DATABASE_URL:
+                q(f"ALTER TABLE mensajes ADD COLUMN IF NOT EXISTS {col} {tipo}")
+            else:
+                q(f"ALTER TABLE mensajes ADD COLUMN {col} {tipo}")
+        except Exception as e:
+            print(f"Aviso al crear la columna {col}:", e)
     # Columnas nuevas (clientes agregados a mano desde las islas)
-    for col, tipo in (("origen", "TEXT DEFAULT 'WhatsApp'"), ("autoriza", "INTEGER DEFAULT 0")):
+    for col, tipo in (("origen", "TEXT DEFAULT 'WhatsApp'"), ("autoriza", "INTEGER DEFAULT 0"),
+                      ("cumple", "TEXT DEFAULT ''")):
         try:
             if DATABASE_URL:
                 q(f"ALTER TABLE contactos ADD COLUMN IF NOT EXISTS {col} {tipo}")
@@ -601,8 +644,9 @@ try:
                                referencias=_fila["valor"].count("\n- ") - 5)
 except Exception as _e:
     print("Aviso al leer el catálogo guardado:", _e)
-threading.Thread(target=sincronizar_catalogo, daemon=True).start()
-threading.Thread(target=hilo_catalogo, daemon=True).start()
+cargar_contexto()
+if CATALOGO_ESTADO["fuente"] == "respaldo":   # nunca se ha leído la web: una sola vez
+    threading.Thread(target=sincronizar_catalogo, daemon=True).start()
 
 
 def contacto(numero: str, nombre: str = "") -> dict:
@@ -615,10 +659,11 @@ def contacto(numero: str, nombre: str = "") -> dict:
     return q("SELECT * FROM contactos WHERE numero=%s", (numero,), "one")
 
 
-def registrar(numero: str, quien: str, texto: str) -> None:
+def registrar(numero: str, quien: str, texto: str, media_id: str = None, media_tipo: str = None) -> None:
     """Guarda un mensaje en el historial y actualiza el resumen del contacto."""
     ahora = time.time()
-    q("INSERT INTO mensajes (numero, ts, quien, texto) VALUES (%s, %s, %s, %s)", (numero, ahora, quien, texto))
+    q("INSERT INTO mensajes (numero, ts, quien, texto, media_id, media_tipo) VALUES (%s, %s, %s, %s, %s, %s)",
+      (numero, ahora, quien, texto, media_id, media_tipo))
     q("""UPDATE contactos SET ultimo_msg=%s, ultimo_texto=%s, total_msgs=total_msgs+1,
          no_leidos = no_leidos + %s WHERE numero=%s""",
       (ahora, texto[:200], 1 if quien == "cliente" else 0, numero))
@@ -711,6 +756,35 @@ def marcar_leido(msg_id: str) -> None:
         pass
 
 
+def descargar_media(media_id: str):
+    """Baja un archivo que envió el cliente (imagen, audio, documento). Devuelve (bytes, mime)."""
+    auth = {"Authorization": f"Bearer {WHATSAPP_TOKEN}"}
+    r = requests.get(f"https://graph.facebook.com/v21.0/{media_id}", headers=auth, timeout=15)
+    r.raise_for_status()
+    info = r.json()
+    r2 = requests.get(info["url"], headers=auth, timeout=40)
+    r2.raise_for_status()
+    return r2.content, (info.get("mime_type") or r2.headers.get("Content-Type", "")).split(";")[0]
+
+
+EXT_MIME = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "audio/ogg": "ogg", "audio/mpeg": "mp3",
+            "audio/mp4": "m4a", "audio/aac": "aac", "audio/amr": "amr", "application/pdf": "pdf"}
+
+
+def guardar_media(media_id: str, numero: str, tipo: str, mime: str, datos: bytes, nombre_cliente: str = "",
+                  nombre_original: str = "") -> str:
+    """Guarda el archivo en la base de datos y devuelve el nombre con el que se descarga desde el panel."""
+    ext = EXT_MIME.get(mime) or (nombre_original.rsplit(".", 1)[-1] if "." in nombre_original else "bin")
+    quien = re.sub(r"[^A-Za-z0-9]+", "-", nombre_cliente).strip("-") or numero
+    fecha = datetime.now(TZ_BOGOTA).strftime("%Y-%m-%d_%H%M")
+    prefijo = {"imagen": "comprobante-o-foto", "audio": "nota-de-voz", "documento": "documento"}.get(tipo, tipo)
+    nombre = f"{prefijo}_{quien}_{fecha}.{ext}"
+    q("""INSERT INTO media (id, numero, ts, tipo, mime, nombre, datos) VALUES (%s, %s, %s, %s, %s, %s, %s)
+         ON CONFLICT (id) DO NOTHING""",
+      (media_id, numero, time.time(), tipo, mime, nombre, base64.b64encode(datos).decode()))
+    return nombre
+
+
 # ===============================================================
 # Claude
 # ===============================================================
@@ -761,11 +835,13 @@ def normalizar_numero(valor) -> str:
     return d
 
 
-def responder(numero: str, texto_cliente: str, nombre: str = "") -> None:
+def responder(numero: str, texto_cliente: str, nombre: str = "", imagen=None, media=None) -> None:
+    """imagen = (bytes, mime) cuando el cliente mandó una foto: Claude la ve.
+    media = (media_id, tipo) para dejar el archivo enlazado en el historial."""
     with lock:
         st = contacto(numero, nombre)
         ahora = time.time()
-        registrar(numero, "cliente", texto_cliente)
+        registrar(numero, "cliente", texto_cliente, *(media or (None, None)))
         cambios = {"ultimo_cliente": ahora, "followup_sent": 0, "cerrado": 0}
         if st["etiqueta"] == "nuevo" and (st["total_msgs"] or 0) >= 2:
             cambios["etiqueta"] = "interesado"
@@ -774,6 +850,14 @@ def responder(numero: str, texto_cliente: str, nombre: str = "") -> None:
         if ahora < (st["humano_hasta"] or 0):
             return
         historial = historial_claude(numero)
+    if imagen and historial and historial[-1]["role"] == "user":
+        datos, mime = imagen
+        if mime in ("image/jpeg", "image/png", "image/webp", "image/gif") and len(datos) < 4_500_000:
+            historial[-1]["content"] = [
+                {"type": "image", "source": {"type": "base64", "media_type": mime,
+                                             "data": base64.b64encode(datos).decode()}},
+                {"type": "text", "text": historial[-1]["content"]},
+            ]
 
     try:
         respuesta = preguntar_a_claude(historial)
@@ -883,16 +967,34 @@ def recibir_mensaje():
                         texto = (inter.get("button_reply") or inter.get("list_reply") or {}).get("title", "")
                     elif tipo == "button":
                         texto = msg.get("button", {}).get("text", "")
-                    elif tipo in ("image", "document"):
-                        texto = "(El cliente envió una imagen o archivo, posiblemente un comprobante de pago.)"
-                    elif tipo == "audio":
-                        aviso = "Por acá solo alcanzo a leer texto. ¿Me lo escribes? 🙂"
-                        with lock:
-                            contacto(remitente, nombre)
-                            registrar(remitente, "cliente", "(nota de voz)")
-                            actualizar(remitente, ultimo_cliente=time.time())
-                            registrar(remitente, "bot", aviso)
-                        enviar_mensaje(remitente, aviso)
+                    elif tipo in ("image", "document", "sticker", "video", "audio"):
+                        adj = msg.get(tipo, {}) or {}
+                        media_id = adj.get("id", "")
+                        clase = {"image": "imagen", "sticker": "imagen", "audio": "audio"}.get(tipo, "documento")
+                        datos, mime = b"", adj.get("mime_type", "")
+                        try:
+                            datos, mime = descargar_media(media_id)
+                            guardar_media(media_id, remitente, clase, mime, datos, nombre, adj.get("filename", ""))
+                        except Exception as e:
+                            print("No se pudo descargar el archivo del cliente:", e)
+                        if tipo == "audio":
+                            aviso = "Por acá solo alcanzo a leer texto. ¿Me lo escribes? 🙂"
+                            with lock:
+                                contacto(remitente, nombre)
+                                registrar(remitente, "cliente", "(nota de voz)", media_id, "audio")
+                                actualizar(remitente, ultimo_cliente=time.time())
+                                registrar(remitente, "bot", aviso)
+                            enviar_mensaje(remitente, aviso)
+                            continue
+                        caption = (adj.get("caption") or "").strip()
+                        if clase == "imagen":
+                            texto = caption or "(El cliente envió una imagen: puede ser un comprobante de pago o la foto de un perfume.)"
+                        else:
+                            texto = caption or f"(El cliente envió un archivo: {adj.get('filename') or mime}.)"
+                        threading.Thread(target=responder,
+                                         args=(remitente, texto, nombre,
+                                               (datos, mime) if datos and clase == "imagen" else None,
+                                               (media_id, clase)), daemon=True).start()
                         continue
                     else:
                         texto = f"(El cliente envió un mensaje de tipo {tipo}.)"
@@ -917,6 +1019,46 @@ def _proteger_api():
         return jsonify(error="No autorizado"), 401
 
 
+def normalizar_cumple(valor) -> str:
+    """Acepta 14/07, 14-07, 14/07/1990, 1990-07-14 o una fecha de Excel. Devuelve 'DD/MM' o ''."""
+    if valor is None or valor == "":
+        return ""
+    if isinstance(valor, (int, float)) and 1 < float(valor) < 80000:      # número de serie de Excel
+        d = datetime(1899, 12, 30) + timedelta(days=float(valor))
+        return d.strftime("%d/%m")
+    s = str(valor).strip()
+    m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", s)
+    if m:
+        dd, mm = int(m.group(3)), int(m.group(2))
+    else:
+        m = re.match(r"^(\d{1,2})[/\-.](\d{1,2})", s)
+        if not m:
+            return ""
+        dd, mm = int(m.group(1)), int(m.group(2))
+    if not (1 <= mm <= 12 and 1 <= dd <= 31):
+        return ""
+    return f"{dd:02d}/{mm:02d}"
+
+
+def cumple_esta_semana(cumple: str, dias: int = 3) -> bool:
+    """True si el cumpleaños cae entre hoy-3 y hoy+3 días (la 'semana de cumpleaños')."""
+    if not cumple:
+        return False
+    try:
+        dd, mm = (int(x) for x in cumple.split("/"))
+    except ValueError:
+        return False
+    hoy = datetime.now(TZ_BOGOTA).date()
+    for anio in (hoy.year - 1, hoy.year, hoy.year + 1):
+        try:
+            f = hoy.replace(year=anio, month=mm, day=dd)
+        except ValueError:          # 29/02 en año no bisiesto
+            f = hoy.replace(year=anio, month=mm, day=28)
+        if -dias <= (f - hoy).days <= dias:
+            return True
+    return False
+
+
 def _fila_contacto(c: dict) -> dict:
     ahora = time.time()
     uc = c["ultimo_cliente"] or 0
@@ -929,6 +1071,7 @@ def _fila_contacto(c: dict) -> dict:
         "ventana_abierta": (ahora - uc) < VENTANA_24H if uc else False,
         "ventana_hasta": uc + VENTANA_24H if uc else 0,
         "origen": c.get("origen") or "WhatsApp", "autoriza": bool(c.get("autoriza")),
+        "cumple": c.get("cumple") or "", "cumple_semana": cumple_esta_semana(c.get("cumple") or ""),
     }
 
 
@@ -959,6 +1102,7 @@ def api_contactos():
             "compraron": sum(1 for c in filas if c["etiqueta"] == "compró"),
             "ventana": sum(1 for c in filas if c["ultimo_cliente"] and ahora - c["ultimo_cliente"] < VENTANA_24H),
             "tienda": sum(1 for c in filas if (c.get("origen") or "WhatsApp") != "WhatsApp"),
+            "cumplen": sum(1 for c in filas if cumple_esta_semana(c.get("cumple") or "")),
         },
         ahora=ahora,
     )
@@ -970,24 +1114,107 @@ def api_chat(numero):
     if not c:
         return jsonify(error="No existe"), 404
     q("UPDATE contactos SET no_leidos=0 WHERE numero=%s", (numero,))
-    msgs = q("SELECT ts, quien, texto FROM mensajes WHERE numero=%s ORDER BY ts, id", (numero,), "all") or []
+    msgs = q("""SELECT m.ts, m.quien, m.texto, m.media_id, m.media_tipo, md.nombre AS media_nombre, md.mime AS media_mime
+                FROM mensajes m LEFT JOIN media md ON md.id = m.media_id
+                WHERE m.numero=%s ORDER BY m.ts, m.id""", (numero,), "all") or []
     return jsonify(contacto=_fila_contacto(c), mensajes=msgs)
+
+
+@app.get("/api/media/<media_id>")
+def api_media(media_id):
+    """Entrega un archivo que envió el cliente. ?descargar=1 lo baja con su nombre."""
+    m = q("SELECT * FROM media WHERE id=%s", (media_id,), "one")
+    if not m:
+        return jsonify(error="El archivo no está guardado"), 404
+    datos = base64.b64decode(m["datos"] or "")
+    modo = "attachment" if request.args.get("descargar") else "inline"
+    return Response(datos, mimetype=m["mime"] or "application/octet-stream",
+                    headers={"Content-Disposition": f'{modo}; filename="{m["nombre"]}"',
+                             "Cache-Control": "private, max-age=86400"})
+
+
+@app.get("/api/media/<media_id>/nombre")
+def api_media_nombre(media_id):
+    m = q("SELECT nombre, mime, tipo FROM media WHERE id=%s", (media_id,), "one")
+    return jsonify(m or {})
 
 
 @app.post("/api/enviar")
 def api_enviar():
     d = request.get_json(silent=True) or {}
-    numero, texto = d.get("numero", ""), (d.get("texto") or "").strip()
-    if not numero or not texto:
-        return jsonify(error="Falta número o texto"), 400
-    ok, err = enviar_mensaje(numero, texto)
+    numero = d.get("numero", "")
+    if not numero:
+        return jsonify(error="Falta número"), 400
+    ok, err, texto = _enviar_desde_panel(numero, d)
     if not ok:
-        return jsonify(error=err), 502
+        return jsonify(error=err), 400 if "plantilla" in err or "Escribe" in err else 502
     with lock:
         contacto(numero)
         registrar(numero, "asesor", texto)
         actualizar(numero, humano_hasta=time.time() + PAUSA_ASESOR, cerrado=1)
     return jsonify(ok=True)
+
+
+def _enviar_desde_panel(numero: str, d: dict):
+    """Envía desde el panel: texto libre si la ventana de 24 h está abierta, o plantilla aprobada.
+    Devuelve (ok, error, texto_registrado)."""
+    c = contacto(numero, (d.get("nombre") or "").strip()[:80])
+    uc = c.get("ultimo_cliente") or 0
+    abierta = bool(uc) and time.time() - uc < VENTANA_24H
+    plantilla = (d.get("plantilla") or "").strip()
+    if plantilla:
+        params = [_personalizar(str(p), c) for p in (d.get("params") or []) if str(p).strip()]
+        ok, err = enviar_plantilla(numero, plantilla, (d.get("idioma") or "es").strip(), params)
+        return ok, err, f"[plantilla {plantilla}] " + " | ".join(params)
+    texto = (d.get("texto") or "").strip()
+    if not texto:
+        return False, "Escribe el mensaje", ""
+    if not abierta:
+        return False, ("Este cliente lleva más de 24 h sin escribir: WhatsApp solo permite enviarle "
+                       "una plantilla aprobada."), ""
+    ok, err = enviar_mensaje(numero, texto)
+    return ok, err, texto
+
+
+@app.post("/api/iniciar")
+def api_iniciar():
+    """Inicia (o retoma) una conversación con cualquier número desde el panel."""
+    d = request.get_json(silent=True) or {}
+    numero = normalizar_numero(d.get("numero"))
+    if not numero:
+        return jsonify(error="El número no es válido. Escribe el celular de 10 dígitos, por ejemplo 3001234567."), 400
+    ok, err, texto = _enviar_desde_panel(numero, d)
+    if not ok:
+        return jsonify(error=err), 400 if "plantilla" in err or "Escribe" in err else 502
+    with lock:
+        registrar(numero, "asesor", texto)
+        actualizar(numero, humano_hasta=time.time() + PAUSA_ASESOR, cerrado=1)
+        if d.get("origen") in ORIGENES:
+            actualizar(numero, origen=d["origen"])
+    return jsonify(ok=True, numero=numero)
+
+
+@app.get("/api/plantillas")
+def api_plantillas():
+    """Plantillas aprobadas en Meta para este WhatsApp (para elegirlas en el panel)."""
+    waba = os.getenv("WABA_ID", "").strip()
+    if not waba:
+        return jsonify(plantillas=[], aviso="Agrega la variable WABA_ID (ID de la cuenta de WhatsApp Business) para listar las plantillas.")
+    try:
+        r = requests.get(f"https://graph.facebook.com/v21.0/{waba}/message_templates",
+                         params={"fields": "name,language,status,components", "limit": 100},
+                         headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}"}, timeout=20)
+        r.raise_for_status()
+        out = []
+        for t in r.json().get("data", []):
+            if t.get("status") != "APPROVED":
+                continue
+            cuerpo = next((c.get("text", "") for c in t.get("components", []) if c.get("type") == "BODY"), "")
+            out.append({"nombre": t["name"], "idioma": t.get("language", "es"), "cuerpo": cuerpo,
+                        "variables": len(set(re.findall(r"\{\{(\d+)\}\}", cuerpo)))})
+        return jsonify(plantillas=out)
+    except Exception as e:
+        return jsonify(plantillas=[], aviso=f"No se pudieron leer las plantillas: {e}"[:200])
 
 
 @app.post("/api/modo")
@@ -1020,6 +1247,11 @@ def api_contacto():
         cambios["origen"] = d["origen"]
     if "autoriza" in d:
         cambios["autoriza"] = 1 if d["autoriza"] else 0
+    if "cumple" in d:
+        c = normalizar_cumple(d["cumple"])
+        if d["cumple"] and not c:
+            return jsonify(error="Cumpleaños no válido. Escribe día/mes, por ejemplo 14/07."), 400
+        cambios["cumple"] = c
     with lock:
         contacto(numero)
         actualizar(numero, **cambios)
@@ -1034,14 +1266,15 @@ def _guardar_cliente_manual(f: dict, origen: str, autoriza_todos: bool) -> str:
     nombre = str(f.get("nombre") or "").strip()[:80]
     notas = str(f.get("notas") or "").strip()[:1000]
     etiqueta = f.get("etiqueta") if f.get("etiqueta") in ETIQUETAS else ""
+    cumple = normalizar_cumple(f.get("cumple"))
     autoriza = 1 if (autoriza_todos or str(f.get("autoriza") or "").strip().lower() in
                      ("1", "si", "sí", "x", "true", "yes", "ok")) else 0
     with lock:
         existe = q("SELECT * FROM contactos WHERE numero=%s", (numero,), "one")
         if not existe:
-            q("""INSERT INTO contactos (numero, nombre, etiqueta, notas, primer_contacto, origen, autoriza)
-                 VALUES (%s, %s, %s, %s, %s, %s, %s)""",
-              (numero, nombre, etiqueta or "nuevo", notas, time.time(), origen, autoriza))
+            q("""INSERT INTO contactos (numero, nombre, etiqueta, notas, primer_contacto, origen, autoriza, cumple)
+                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+              (numero, nombre, etiqueta or "nuevo", notas, time.time(), origen, autoriza, cumple))
             return "nuevo"
         cambios = {}
         if nombre and not existe["nombre"]:
@@ -1053,6 +1286,8 @@ def _guardar_cliente_manual(f: dict, origen: str, autoriza_todos: bool) -> str:
             cambios["etiqueta"] = etiqueta
         if autoriza:
             cambios["autoriza"] = 1
+        if cumple and not existe.get("cumple"):
+            cambios["cumple"] = cumple
         actualizar(numero, **cambios)
         return "actualizado"
 
@@ -1098,12 +1333,12 @@ def exportar_csv():
     filas = q("SELECT * FROM contactos ORDER BY ultimo_msg DESC", (), "all") or []
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    w.writerow(["Nombre", "Teléfono", "Etiqueta", "Origen", "Autoriza promociones", "Primer contacto",
+    w.writerow(["Nombre", "Teléfono", "Etiqueta", "Origen", "Autoriza promociones", "Cumpleaños", "Primer contacto",
                 "Último mensaje", "Mensajes", "Notas"])
     for c in filas:
         w.writerow([c["nombre"] or "", "+" + c["numero"], c["etiqueta"] or "", c.get("origen") or "WhatsApp",
-                    "Sí" if c.get("autoriza") else "No", _hora(c["primer_contacto"]), _hora(c["ultimo_msg"]),
-                    c["total_msgs"] or 0, c["notas"] or ""])
+                    "Sí" if c.get("autoriza") else "No", c.get("cumple") or "", _hora(c["primer_contacto"]),
+                    _hora(c["ultimo_msg"]), c["total_msgs"] or 0, c["notas"] or ""])
     data = "﻿" + buf.getvalue()   # BOM para que Excel abra bien las tildes
     return Response(data, mimetype="text/csv",
                     headers={"Content-Disposition": "attachment; filename=clientes-incanto.csv"})
@@ -1176,7 +1411,7 @@ def api_catalogo():
     with _catalogo_lock:
         e = dict(CATALOGO_ESTADO)
     return jsonify(fuente=e["fuente"], referencias=e["referencias"], actualizado=_hora(e["ts"]),
-                   error=e["error"], url=CATALOGO_WEB_URL, cada_horas=CATALOGO_SYNC_HORAS, texto=e["texto"])
+                   error=e["error"], url=CATALOGO_WEB_URL, texto=e["texto"])
 
 
 @app.post("/api/catalogo/actualizar")
@@ -1185,6 +1420,23 @@ def api_catalogo_actualizar():
     e = sincronizar_catalogo(forzar=True)
     return jsonify(ok=e["fuente"] == "web" and not e["error"], fuente=e["fuente"],
                    referencias=e["referencias"], actualizado=_hora(e["ts"]), error=e["error"])
+
+
+@app.get("/api/contexto")
+def api_contexto():
+    """Texto libre que el equipo de ventas le da al bot (promos, horarios, indicaciones)."""
+    return jsonify(texto=CONTEXTO_ESTADO["texto"], actualizado=_hora(CONTEXTO_ESTADO["ts"]))
+
+
+@app.post("/api/contexto")
+def api_contexto_guardar():
+    d = request.get_json(silent=True) or {}
+    texto = (d.get("texto") or "").strip()[:12000]
+    ahora = time.time()
+    q("""INSERT INTO config (clave, valor, ts) VALUES ('contexto_ventas', %s, %s)
+         ON CONFLICT (clave) DO UPDATE SET valor=EXCLUDED.valor, ts=EXCLUDED.ts""", (texto, ahora))
+    CONTEXTO_ESTADO.update(texto=texto, ts=ahora)
+    return jsonify(ok=True, actualizado=_hora(ahora))
 
 
 @app.get("/api/campanas")

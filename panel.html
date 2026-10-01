@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Incanto · WhatsApp</title>
 <style>
-:root{--bg:#0f0f10;--bg2:#171718;--bg3:#1f1f21;--line:#2a2a2d;--txt:#ececec;--mut:#9a9a9f;--oro:#c9a961;--oro2:#e2c98a;--verde:#2e7d4f;--rojo:#d9534f;--azul:#2f5c9c}
+:root{--bg:#f4f6f4;--bg2:#ffffff;--bg3:#eef3ef;--line:#d9ded9;--txt:#1a1a1a;--mut:#5f6b62;--oro:#1f8a4c;--oro2:#157a3f;--verde:#1f8a4c;--rojo:#d9534f;--azul:#2f5c9c}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--txt);font-size:15px}
 a{color:var(--oro2)}
 button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:9px 14px;background:var(--verde);color:#fff}
 button.sec{background:var(--bg3);color:var(--txt);border:1px solid var(--line)}
-button.oro{background:var(--oro);color:#111;font-weight:600}
+button.oro{background:var(--oro);color:#fff;font-weight:600}
 button.peligro{background:var(--rojo)}
 button:disabled{opacity:.5;cursor:default}
 input,textarea,select{font:inherit;background:var(--bg2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}
 textarea{resize:vertical}
-.top{display:flex;align-items:center;gap:14px;padding:12px 18px;background:var(--bg2);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top{display:flex;align-items:center;gap:14px;padding:12px 18px;background:var(--bg2);border-bottom:2px solid var(--oro);position:sticky;top:0;z-index:5}
 .top h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.4px}
 .top h1 span{color:var(--oro);font-weight:700}
 .tabs{display:flex;gap:4px;margin-left:auto}
@@ -33,21 +33,26 @@ textarea{resize:vertical}
 .lista .buscar{padding:10px;border-bottom:1px solid var(--line)}
 .item{padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;flex-direction:column;gap:3px}
 .item:hover{background:var(--bg3)}.item.sel{background:var(--bg3);border-left:3px solid var(--oro)}
+.item.nuevo{border-left:3px solid var(--rojo)}.item.nuevo b{font-weight:700;color:#000}.item.nuevo .fila small{color:var(--oro2);font-weight:600}.item.nuevo>small{color:var(--txt)}
+.secc{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--mut);background:var(--bg3)}
+.secc.rojo{background:#e7f4ec;color:var(--oro2)}.secc .pt{width:8px;height:8px;border-radius:50%;background:var(--rojo)}
+.secc .ayuda{margin-left:auto;font-weight:400;text-transform:none;letter-spacing:0;color:var(--mut)}
+.badge.n{font-weight:700;padding:1px 8px}
 .item b{font-weight:600}.item small{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .fila{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .badge{background:var(--rojo);color:#fff;border-radius:10px;padding:0 7px;font-size:12px}
 .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:10px;background:var(--bg3);border:1px solid var(--line);color:var(--mut)}
-.tag.compró{color:#8fd6a5;border-color:#2e7d4f}.tag.interesado{color:var(--oro2);border-color:var(--oro)}.tag.pide.asesor,.tag.asesor{color:#f2a6a6;border-color:var(--rojo)}
+.tag.compró{color:#1f8a4c;border-color:#1f8a4c}.tag.interesado{color:var(--oro2);border-color:var(--oro)}.tag.pide.asesor,.tag.asesor{color:#c0392b;border-color:var(--rojo)}
 .chat{flex:1;display:flex;flex-direction:column;min-width:0}
 .chat .cab{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--bg2)}
 .chat .cab .info{flex:1;min-width:180px}
 .chat .cab small{color:var(--mut);display:block}
 .msgs{flex:1;overflow:auto;padding:16px}
 .m{max-width:72%;padding:9px 12px;border-radius:12px;margin:6px 0;white-space:pre-wrap;line-height:1.35;word-wrap:break-word}
-.m.cliente{background:#26262a;margin-right:auto;border-bottom-left-radius:3px}
-.m.bot,.m.seg{background:#1d3a2a;margin-left:auto;border-bottom-right-radius:3px}
-.m.asesor{background:#1e2f4c;margin-left:auto;border-bottom-right-radius:3px}
-.m.campaña{background:#3a2f16;margin-left:auto;border-bottom-right-radius:3px}
+.m.cliente{background:#e4e9e5;margin-right:auto;border-bottom-left-radius:3px}
+.m.bot,.m.seg{background:#dcf3e3;margin-left:auto;border-bottom-right-radius:3px}
+.m.asesor{background:#dce9f7;margin-left:auto;border-bottom-right-radius:3px}
+.m.campaña{background:#fbefd3;margin-left:auto;border-bottom-right-radius:3px}
 .m small{display:block;color:var(--mut);font-size:11px;margin-top:4px}
 .resp{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line);background:var(--bg2)}
 .vacio{color:var(--mut);padding:40px;text-align:center}
@@ -63,21 +68,39 @@ th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;verti
 th{color:var(--mut);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
 tr:hover td{background:var(--bg3)}
 td select,td input{padding:5px 8px;font-size:13px}
-.ok{color:#8fd6a5}.no{color:var(--mut)}
+.ok{color:#1f8a4c}.no{color:var(--mut)}
 /* campañas */
 .card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 .card h3{margin:0 0 10px;font-size:16px}
-.aviso{background:#2a2410;border:1px solid var(--oro);border-radius:10px;padding:10px 12px;font-size:13px;color:#e8dcb8;margin:10px 0}
+.aviso{background:#e7f4ec;border:1px solid var(--oro);border-radius:10px;padding:10px 12px;font-size:13px;color:#1d4d31;margin:10px 0}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 label{display:block;color:var(--mut);font-size:13px;margin:8px 0 4px}
 dialog{background:var(--bg2);color:var(--txt);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(460px,94vw)}
-dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
 dialog h3{margin:0 0 4px;font-size:17px}dialog p.sub{color:var(--mut);margin:0 0 8px;font-size:13px}
 .chk{display:flex;gap:9px;align-items:flex-start;margin:12px 0 4px;color:var(--txt);font-size:14px;cursor:pointer}
 .chk input{width:auto;margin-top:3px}
 .acciones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .origen{font-size:11px;color:var(--mut)}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;border:1px solid var(--oro);padding:10px 16px;border-radius:10px;z-index:9;display:none}
+.cat{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:8px;padding:5px 6px 5px 10px;margin-left:auto}
+.cat .pt{width:7px;height:7px;border-radius:50%;background:#1f8a4c}.cat .pt.mal{background:var(--rojo)}
+.cat button{padding:4px 9px;font-size:12px;border-radius:6px}
+.tabs{margin-left:0}
+.m img.adj{display:block;width:220px;max-height:280px;object-fit:cover;object-position:top;border-radius:8px;cursor:zoom-in;background:#e5e5e5;margin-bottom:6px}
+.m audio{display:block;width:260px;max-width:100%;margin-bottom:4px}
+.m .adjl{display:flex;gap:10px;font-size:12px;margin-bottom:6px;flex-wrap:wrap}
+#dlgImg{background:transparent;border:0;padding:0;width:auto;max-width:96vw}
+#dlgImg img{max-width:96vw;max-height:84vh;display:block;background:#fff;border-radius:8px}
+#dlgImg .bar{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:10px;color:var(--txt)}
+#dlgImg a.oro{background:var(--oro);color:#fff;font-weight:600;padding:8px 14px;border-radius:8px;text-decoration:none}
+#dlgImg::backdrop{background:rgba(0,0,0,.85)}
+.cumple-si{border-color:var(--oro)!important}
+.cerrada{padding:10px 16px;border-top:1px solid var(--line);background:#fbefd3;display:flex;flex-direction:column;gap:8px}
+.cerrada small{color:#6b4e00;line-height:1.4}.cerrada .f{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.cerrada select{flex:1;min-width:200px;width:auto}.cerrada input{width:200px}
+.avisoN{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.45;background:var(--bg3);color:var(--mut)}
+.avisoN.ok{background:#e7f4ec;color:#1d4d31}.avisoN.pl{background:#fbefd3;color:#6b4e00}
+button.filtro-on{background:#e7f4ec;color:var(--oro2);border-color:var(--oro)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid var(--oro);padding:10px 16px;border-radius:10px;z-index:9;display:none;box-shadow:0 6px 24px rgba(0,0,0,.15)}
 @media (max-width:760px){
   .wrap{flex-direction:column;height:auto}
   .lista{width:auto;max-height:45vh;border-right:0;border-bottom:1px solid var(--line)}
@@ -93,12 +116,17 @@ dialog h3{margin:0 0 4px;font-size:17px}dialog p.sub{color:var(--mut);margin:0 0
   <p>Panel del número 314 260 3098</p>
   <input id="clave" type="password" placeholder="Clave del panel" autocomplete="current-password">
   <div style="margin-top:12px;display:flex;gap:8px"><button class="oro" onclick="entrar()">Entrar</button></div>
-  <p id="loginErr" style="color:#f2a6a6;margin-top:10px"></p>
+  <p id="loginErr" style="color:#c0392b;margin-top:10px"></p>
 </div>
 
 <div id="app" style="display:none">
   <div class="top">
     <h1><span>Incanto</span> · WhatsApp</h1>
+    <div class="cat" id="catBox" title="El bot usa el catálogo de la página web. Pulsa Actualizar ahora después de agregar o quitar perfumes en la web.">
+      <span class="pt" id="catPt"></span><span id="catTxt">Catálogo web…</span>
+      <button class="sec" id="catBtn" onclick="actualizarCatalogo()">Actualizar ahora</button>
+    </div>
+    <button class="sec" style="font-size:13px;padding:6px 12px;white-space:nowrap" onclick="abrirContexto()" title="Promociones del momento, horarios especiales, indicaciones: el bot las lee de inmediato">✎ Contexto de ventas</button>
     <div class="tabs">
       <button id="tab-bandeja" class="act" onclick="ir('bandeja')">Bandeja<span class="n" id="nNoLeidos" style="display:none"></span></button>
       <button id="tab-clientes" onclick="ir('clientes')">Clientes</button>
@@ -111,7 +139,10 @@ dialog h3{margin:0 0 4px;font-size:17px}dialog p.sub{color:var(--mut);margin:0 0
   <div id="v-bandeja" class="vista act">
     <div class="wrap">
       <div class="lista">
-        <div class="buscar"><input id="buscarChat" placeholder="Buscar nombre o número…" oninput="pintarLista()"></div>
+        <div class="buscar" style="display:flex;flex-direction:column;gap:8px">
+          <button class="oro" style="text-align:left;display:flex;align-items:center;gap:8px;padding:10px 14px" onclick="abrirNuevo()"><span style="font-size:18px;line-height:1">＋</span>Escribirle a un cliente</button>
+          <input id="buscarChat" placeholder="Buscar nombre o número…" oninput="pintarLista()">
+        </div>
         <div id="listaChats"></div>
       </div>
       <div class="chat" id="chat">
@@ -133,6 +164,7 @@ dialog h3{margin:0 0 4px;font-size:17px}dialog p.sub{color:var(--mut);margin:0 0
           <option value="abierta">Se les puede escribir libre (últimas 24 h)</option>
           <option value="cerrada">Fuera de 24 h (requieren plantilla)</option>
         </select>
+        <button class="sec" id="btnCumple" onclick="filtroCumple=!filtroCumple;this.classList.toggle('filtro-on',filtroCumple);pintarClientes()">🎂 Cumplen esta semana</button>
         <span id="cuentaSel" style="color:var(--mut)"></span>
         <span style="flex:1"></span>
         <button class="sec" onclick="abrirAgregar()">＋ Agregar cliente</button>
@@ -144,7 +176,7 @@ dialog h3{margin:0 0 4px;font-size:17px}dialog p.sub{color:var(--mut);margin:0 0
       <table>
         <thead><tr>
           <th><input type="checkbox" id="selTodos" style="width:auto" onchange="seleccionarTodos(this.checked)"></th>
-          <th>Nombre</th><th>Teléfono</th><th>Etiqueta</th><th title="Autorizó recibir promociones por WhatsApp">Promos</th><th class="oculta-m">Último mensaje</th><th class="oculta-m">Msgs</th><th>Texto libre</th><th class="oculta-m">Notas</th><th></th>
+          <th>Nombre</th><th>Teléfono</th><th>Etiqueta</th><th title="Autorizó recibir promociones por WhatsApp">Promos</th><th title="Día/mes. En su semana de cumpleaños aparece 🎂">Cumpleaños</th><th class="oculta-m">Último mensaje</th><th class="oculta-m">Msgs</th><th>Texto libre</th><th class="oculta-m">Notas</th><th></th>
         </tr></thead>
         <tbody id="tbodyCli"></tbody>
       </table>
@@ -163,6 +195,7 @@ dialog h3{margin:0 0 4px;font-size:17px}dialog p.sub{color:var(--mut);margin:0 0
           Escribe <code>{nombre}</code> para poner el nombre del cliente.
         </div>
         <label>Destinatarios</label>
+        <div style="margin:0 0 6px"><button class="sec" style="padding:4px 10px" onclick="destCumple()">🎂 Cumpleañeros de la semana (<span id="nCumple">0</span>)</button></div>
         <div id="destinatarios" style="color:var(--mut);font-size:14px">Ninguno seleccionado. Ve a <a href="#" onclick="ir('clientes');return false">Clientes</a>, marca las casillas y pulsa "Remarketing a seleccionados".</div>
         <div class="g2">
           <div><label>Nombre de la campaña</label><input id="cNombre" placeholder="Ej: Promo Coco Mademoiselle"></div>
@@ -205,9 +238,10 @@ dialog h3{margin:0 0 4px;font-size:17px}dialog p.sub{color:var(--mut);margin:0 0
     <div><label>Dónde se registró</label><select id="aOrigen"></select></div>
     <div><label>Etiqueta</label><select id="aEtiqueta"></select></div>
   </div>
+  <label>Cumpleaños (día/mes)</label><input id="aCumple" placeholder="14/07">
   <label>Notas</label><input id="aNotas" placeholder="Ej: le gusta Yara, compra para regalo">
   <label class="chk"><input type="checkbox" id="aAutoriza"> El cliente autorizó recibir promociones por WhatsApp</label>
-  <p id="aError" style="color:#f2a6a6;margin:8px 0 0;font-size:13px"></p>
+  <p id="aError" style="color:#c0392b;margin:8px 0 0;font-size:13px"></p>
   <div class="acciones">
     <button class="sec" onclick="document.getElementById('dlgAgregar').close()">Cancelar</button>
     <button class="sec" id="aOtro" onclick="guardarNuevo(true)">Guardar y agregar otro</button>
@@ -217,7 +251,7 @@ dialog h3{margin:0 0 4px;font-size:17px}dialog p.sub{color:var(--mut);margin:0 0
 
 <dialog id="dlgImportar">
   <h3>Importar clientes desde Excel</h3>
-  <p class="sub">Sube un archivo .xlsx o .csv con una columna de <b>nombre</b> y otra de <b>celular</b>. Si tiene columnas de <b>notas</b> o <b>autoriza</b> (sí/no), también se cargan. Los números repetidos no se duplican.</p>
+  <p class="sub">Sube un archivo .xlsx o .csv con una columna de <b>nombre</b> y otra de <b>celular</b>. Si tiene columnas de <b>notas</b>, <b>cumpleaños</b> (día/mes) o <b>autoriza</b> (sí/no), también se cargan. Los números repetidos no se duplican.</p>
   <label>Archivo</label><input type="file" id="iArchivo" accept=".xlsx,.xls,.csv" onchange="leerArchivo()">
   <p id="iVista" style="color:var(--mut);font-size:13px;margin:8px 0 0"></p>
   <label>Dónde se registraron</label><select id="iOrigen"></select>
@@ -228,13 +262,47 @@ dialog h3{margin:0 0 4px;font-size:17px}dialog p.sub{color:var(--mut);margin:0 0
     <button class="oro" id="iBoton" onclick="importar()" disabled>Importar</button>
   </div>
 </dialog>
+<dialog id="dlgNuevo" style="width:min(520px,94vw)">
+  <h3>Escribirle a un cliente</h3>
+  <p class="sub">Escribe el celular. Si ya está en la base, se usan sus datos.</p>
+  <label>Celular</label><input id="nNumero" inputmode="tel" placeholder="300 123 4567" oninput="avisoNuevo()">
+  <label>Nombre</label><input id="nNombre" placeholder="Nombre del cliente">
+  <div class="avisoN" id="nAviso">Escribe el número para ver cómo se le puede escribir.</div>
+  <div id="nLibre" style="display:none"><label>Mensaje</label><textarea id="nTexto" rows="3" placeholder="Hola, te escribo de Incanto…"></textarea></div>
+  <div id="nPlantilla"><label>Plantilla aprobada</label><div id="nPlBox"></div>
+    <label>Variable {{2}} (si la plantilla la usa)</label><input id="nPlVar" placeholder="Ej: 20% en Yara"></div>
+  <p id="nError" style="color:#c0392b;margin:8px 0 0;font-size:13px"></p>
+  <div class="acciones">
+    <button class="sec" onclick="document.getElementById('dlgNuevo').close()">Cancelar</button>
+    <button class="oro" id="nBtn" onclick="iniciarChat()">Enviar</button>
+  </div>
+</dialog>
+
+<dialog id="dlgImg" onclick="if(event.target===this)this.close()">
+  <img id="imgGrande" alt="">
+  <div class="bar"><span id="imgNombre"></span><a class="oro" id="imgDescarga" href="#" download>⬇ Descargar</a><button class="sec" onclick="document.getElementById('dlgImg').close()">Cerrar</button></div>
+</dialog>
+
+<dialog id="dlgContexto" style="width:min(640px,94vw)">
+  <h3>Contexto de ventas para el bot</h3>
+  <p class="sub">Escribe aquí lo que el bot debe saber hoy: promociones vigentes, horarios especiales, cómo responder a algo puntual. Lo que guardes se aplica en la siguiente respuesta que dé el bot. Las referencias disponibles siguen saliendo del catálogo web.</p>
+  <textarea id="ctxTexto" rows="10" placeholder="Ej:
+- Esta semana: 20% en Coco Mademoiselle y La Vie Est Belle (50 y 100 ml).
+- Semana de cumpleaños del cliente: 15% en cualquier perfume por este chat.
+- El 31 de octubre la isla cierra a las 6 pm."></textarea>
+  <div class="acciones" style="align-items:center">
+    <small id="ctxEstado" style="color:var(--mut);margin-right:auto"></small>
+    <button class="sec" onclick="document.getElementById('dlgContexto').close()">Cancelar</button>
+    <button class="oro" id="ctxBtn" onclick="guardarContexto()">Guardar y aplicar al bot</button>
+  </div>
+</dialog>
 <div class="toast" id="toast"></div>
 
 <script>
 let CLAVE = '';
 try { CLAVE = sessionStorage.getItem('incanto_clave') || localStorage.getItem('incanto_clave') || ''; } catch(e){}
 let origenes = [], pausaHoras = 2, filasImport = [];
-let contactos = [], etiquetas = [], resumen = {}, sel = null, seleccion = new Set(), timer = null, campDest = [];
+let contactos = [], etiquetas = [], resumen = {}, sel = null, seleccion = new Set(), timer = null, campDest = [], filtroCumple = false;
 
 function toast(t){ const e=document.getElementById('toast'); e.textContent=t; e.style.display='block'; setTimeout(()=>e.style.display='none',2600); }
 function esc(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -257,7 +325,95 @@ async function entrar(){
   iniciar();
 }
 function salir(){ CLAVE=''; try{localStorage.removeItem('incanto_clave');sessionStorage.removeItem('incanto_clave');}catch(e){} clearInterval(timer); document.getElementById('app').style.display='none'; document.getElementById('login').style.display='block'; }
-function iniciar(){ document.getElementById('login').style.display='none'; document.getElementById('app').style.display='block'; cargar(); timer=setInterval(cargar, 12000); }
+function iniciar(){ document.getElementById('login').style.display='none'; document.getElementById('app').style.display='block'; cargar(); cargarCatalogo(); cargarPlantillas(); timer=setInterval(cargar, 12000); }
+function mediaUrl(id, descargar){ return '/api/media/'+encodeURIComponent(id)+'?clave='+encodeURIComponent(CLAVE)+(descargar?'&descargar=1':''); }
+function verImagen(id, nombre){ document.getElementById('imgGrande').src=mediaUrl(id); document.getElementById('imgNombre').textContent=nombre; const a=document.getElementById('imgDescarga'); a.href=mediaUrl(id,true); a.download=nombre; document.getElementById('dlgImg').showModal(); }
+function adjunto(m){
+  if(!m.media_id) return '';
+  const nombre=esc(m.media_nombre||m.media_tipo||'archivo');
+  if(!m.media_nombre) return '<div class="adjl"><span style="color:var(--mut)">⚠ El archivo no se alcanzó a guardar (revisa el token de WhatsApp)</span></div>';
+  if(m.media_tipo==='imagen') return `<img class="adj" src="${mediaUrl(m.media_id)}" alt="${nombre}" onclick="verImagen('${m.media_id}','${nombre}')">
+    <div class="adjl"><a href="#" onclick="verImagen('${m.media_id}','${nombre}');return false">Ver grande</a><a href="${mediaUrl(m.media_id,true)}" download="${nombre}">⬇ Descargar</a><span style="color:var(--mut)">${nombre}</span></div>`;
+  if(m.media_tipo==='audio') return `<audio controls preload="none" src="${mediaUrl(m.media_id)}"></audio><div class="adjl"><a href="${mediaUrl(m.media_id,true)}" download="${nombre}">⬇ Descargar nota de voz</a></div>`;
+  return `<div class="adjl">📎 <a href="${mediaUrl(m.media_id,true)}" download="${nombre}">${nombre}</a></div>`;
+}
+/* ---------- Catálogo web (solo manual) ---------- */
+async function cargarCatalogo(){
+  try{ const j=await api('/api/catalogo'); pintarCatalogo(j); }catch(e){}
+}
+function pintarCatalogo(j){
+  const pt=document.getElementById('catPt'), t=document.getElementById('catTxt');
+  pt.classList.toggle('mal', !!j.error || j.fuente==='respaldo');
+  t.textContent = j.fuente==='respaldo' ? 'Catálogo web: nunca leído (usa el de respaldo)' : `Catálogo web · ${j.referencias} referencias · leído ${j.actualizado}`+(j.error?' · último intento falló':'');
+  document.getElementById('catBox').title = j.error ? ('Error: '+j.error) : 'El bot usa el catálogo de la página web. Pulsa Actualizar ahora después de agregar o quitar perfumes en la web.';
+}
+async function actualizarCatalogo(){
+  const b=document.getElementById('catBtn'); b.disabled=true; b.textContent='Leyendo la web…';
+  try{ const j=await api('/api/catalogo/actualizar',{method:'POST',body:'{}'}); pintarCatalogo(j); toast(j.ok?`Catálogo actualizado: ${j.referencias} referencias`:'No se pudo leer la web: '+(j.error||'')); }
+  catch(e){ toast('No se pudo actualizar: '+e.message); }
+  b.disabled=false; b.textContent='Actualizar ahora';
+}
+/* ---------- Contexto de ventas ---------- */
+async function abrirContexto(){
+  const d=document.getElementById('dlgContexto'); d.showModal();
+  try{ const j=await api('/api/contexto'); document.getElementById('ctxTexto').value=j.texto||''; document.getElementById('ctxEstado').textContent=j.actualizado?'Última actualización: '+j.actualizado:'Sin indicaciones todavía'; }catch(e){ document.getElementById('ctxEstado').textContent=e.message; }
+}
+async function guardarContexto(){
+  const b=document.getElementById('ctxBtn'); b.disabled=true;
+  try{ const j=await api('/api/contexto',{method:'POST',body:JSON.stringify({texto:document.getElementById('ctxTexto').value})}); toast('Guardado: el bot ya usa este contexto'); document.getElementById('dlgContexto').close(); }
+  catch(e){ toast('No se pudo guardar: '+e.message); }
+  b.disabled=false;
+}
+/* ---------- Iniciar conversación / plantillas ---------- */
+let plantillas = [], plantillasAviso = '';
+async function cargarPlantillas(){ try{ const j=await api('/api/plantillas'); plantillas=j.plantillas||[]; plantillasAviso=j.aviso||''; }catch(e){} }
+function selectPlantillas(id){
+  if(!plantillas.length) return `<input id="${id}" placeholder="Nombre exacto de la plantilla aprobada en Meta" style="flex:1;min-width:200px" title="${esc(plantillasAviso)}">`;
+  return `<select id="${id}">${plantillas.map(t=>`<option value="${esc(t.nombre)}" data-idioma="${esc(t.idioma)}">${esc(t.nombre)} — ${esc(t.cuerpo.slice(0,60))}</option>`).join('')}</select>`;
+}
+function datosPlantilla(id, varId){
+  const el=document.getElementById(id); const nombre=(el.value||'').trim(); const opt=el.selectedOptions&&el.selectedOptions[0];
+  const idioma=opt?opt.dataset.idioma||'es':'es'; const v=(document.getElementById(varId).value||'').trim();
+  const t=plantillas.find(x=>x.nombre===nombre); const n=t?t.variables:(v?2:1);
+  const params=[]; if(n>=1) params.push('{nombre}'); if(n>=2) params.push(v); for(let i=3;i<=n;i++) params.push(v);
+  return {plantilla:nombre, idioma, params};
+}
+function numeroNormal(v){ let d=(v||'').replace(/\D/g,''); if(d.length===10&&d.startsWith('3')) d='57'+d; return d; }
+function avisoNuevo(){
+  const n=numeroNormal(document.getElementById('nNumero').value); const c=contactos.find(x=>x.numero===n); const av=document.getElementById('nAviso');
+  const libre=!!(c&&c.ventana_abierta); av.className='avisoN '+(n.length<11?'':libre?'ok':'pl');
+  av.textContent = n.length<11 ? 'Escribe el número para ver cómo se le puede escribir.'
+    : libre ? `${c.nombre||'Este cliente'} escribió hace poco: puedes mandarle un mensaje libre.`
+    : (c?`${c.nombre||'Este cliente'} lleva más de 24 h sin escribir`:'Este número nunca ha escrito')+': WhatsApp solo permite iniciar con una plantilla aprobada. Cuando responda, podrás escribirle libre.';
+  if(c&&c.nombre&&!document.getElementById('nNombre').value) document.getElementById('nNombre').value=c.nombre;
+  document.getElementById('nLibre').style.display=libre?'block':'none'; document.getElementById('nPlantilla').style.display=libre?'none':'block';
+  document.getElementById('nBtn').textContent=libre?'Enviar mensaje':'Enviar plantilla';
+}
+async function abrirNuevo(){
+  for(const id of ['nNumero','nNombre','nTexto','nPlVar']) document.getElementById(id).value=''; document.getElementById('nError').textContent='';
+  if(!plantillas.length) await cargarPlantillas();
+  document.getElementById('nPlBox').innerHTML=selectPlantillas('nPl'); avisoNuevo();
+  document.getElementById('dlgNuevo').showModal(); document.getElementById('nNumero').focus();
+}
+async function iniciarChat(){
+  const n=numeroNormal(document.getElementById('nNumero').value); const c=contactos.find(x=>x.numero===n); const libre=!!(c&&c.ventana_abierta);
+  const body={numero:n, nombre:document.getElementById('nNombre').value.trim(), origen:'Isla Villacentro'};
+  if(libre) body.texto=document.getElementById('nTexto').value.trim(); else Object.assign(body, datosPlantilla('nPl','nPlVar'));
+  if(n.length<11){ document.getElementById('nError').textContent='Escribe el celular completo.'; return; }
+  if(libre&&!body.texto){ document.getElementById('nError').textContent='Escribe el mensaje.'; return; }
+  if(!libre&&!body.plantilla){ document.getElementById('nError').textContent='Elige o escribe la plantilla.'; return; }
+  const b=document.getElementById('nBtn'); b.disabled=true;
+  try{ const j=await api('/api/iniciar',{method:'POST',body:JSON.stringify(body)}); document.getElementById('dlgNuevo').close(); toast('Mensaje enviado'); await cargar(); sel=j.numero; ir('bandeja'); abrirChat(j.numero); }
+  catch(e){ document.getElementById('nError').textContent=e.message; }
+  b.disabled=false;
+}
+async function enviarPlantillaChat(numero){
+  const d=datosPlantilla('plChat','plChatVar'); if(!d.plantilla){ toast('Elige la plantilla'); return; }
+  try{ await api('/api/enviar',{method:'POST',body:JSON.stringify({numero,...d})}); toast('Plantilla enviada'); await abrirChat(numero); await cargar(); }
+  catch(e){ toast('No se pudo enviar: '+e.message); }
+}
+function cumpleaneros(){ return contactos.filter(c=>c.cumple_semana).map(c=>c.numero); }
+function destCumple(){ const l=cumpleaneros(); if(!l.length){ toast('Nadie cumple esta semana'); return; } campDest=l; pintarDestinatarios(); }
 document.getElementById('clave').addEventListener('keydown', e=>{ if(e.key==='Enter') entrar(); });
 
 function ir(v){ document.querySelectorAll('.vista').forEach(x=>x.classList.remove('act')); document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('act'));
@@ -274,15 +430,21 @@ async function cargar(){
 function pintarLista(){
   const f=(document.getElementById('buscarChat').value||'').toLowerCase();
   const el=document.getElementById('listaChats'); el.innerHTML='';
-  const lista = contactos.filter(c=>c.total_msgs>0 && (!f || (c.nombre||'').toLowerCase().includes(f) || c.numero.includes(f)));
+  const lista = contactos.filter(c=>c.total_msgs>0 && (!f || (c.nombre||'').toLowerCase().includes(f) || c.numero.includes(f)))
+    .sort((a,b)=>(b.ultimo_msg||0)-(a.ultimo_msg||0));
   if(!lista.length){ el.innerHTML='<div class="vacio">Todavía no hay conversaciones.</div>'; return; }
-  for(const c of lista){
-    const d=document.createElement('div'); d.className='item'+(c.numero===sel?' sel':''); d.onclick=()=>abrirChat(c.numero);
+  // Los chats con mensajes sin leer se acumulan arriba (el más reciente primero); los ya leídos van abajo.
+  const nuevos=lista.filter(c=>c.no_leidos>0), leidos=lista.filter(c=>!c.no_leidos);
+  const secc=(cls,txt,ayuda)=>{ const s=document.createElement('div'); s.className='secc '+cls; s.innerHTML=(cls?'<span class="pt"></span>':'')+txt+(ayuda?`<span class="ayuda">${ayuda}</span>`:''); el.appendChild(s); };
+  const item=(c,nuevo)=>{ const d=document.createElement('div'); d.className='item'+(nuevo?' nuevo':'')+(c.numero===sel?' sel':''); d.onclick=()=>abrirChat(c.numero);
     d.innerHTML=`<div class="fila"><b>${esc(c.nombre)||fmtNum(c.numero)}</b><small>${hora(c.ultimo_msg)}</small></div>
-      <div class="fila"><small>${c.nombre?fmtNum(c.numero)+' · ':''}${c.humano?'👤 asesor':'🤖 bot'}</small>${c.no_leidos?`<span class="badge">${c.no_leidos}</span>`:''}</div>
-      <small>${esc(c.ultimo_texto)}</small>`;
-    el.appendChild(d);
-  }
+      <div class="fila"><small>${c.nombre?fmtNum(c.numero)+' · ':''}${c.humano?'👤 asesor':'🤖 bot'}</small>${nuevo?`<span class="badge n">${c.no_leidos} nuevos</span>`:''}</div>
+      <small>${esc(c.ultimo_texto)}</small>`; el.appendChild(d); };
+  secc('rojo', 'Sin leer · '+nuevos.length, nuevos.length?'el más reciente arriba':'');
+  if(!nuevos.length){ const v=document.createElement('div'); v.style.cssText='padding:14px;color:var(--mut);font-size:13px;border-bottom:1px solid var(--line)'; v.textContent='Todo al día. No hay mensajes sin leer.'; el.appendChild(v); }
+  for(const c of nuevos) item(c,true);
+  secc('', 'Ya leídos · '+leidos.length);
+  for(const c of leidos) item(c,false);
 }
 async function abrirChat(numero, silencioso){
   sel=numero; if(!silencioso) pintarLista();
@@ -294,7 +456,7 @@ async function abrirChat(numero, silencioso){
   const borrador = box.querySelector('textarea') ? box.querySelector('textarea').value : '';
   let msgs='';
   for(const m of j.mensajes){ const cls = m.quien==='cliente'?'cliente': m.quien==='asesor'?'asesor': m.quien==='campaña'?'campaña': m.quien.includes('seguimiento')?'seg':'bot';
-    msgs+=`<div class="m ${cls}">${esc(m.texto)}<small>${esc(m.quien)} · ${hora(m.ts)}</small></div>`; }
+    msgs+=`<div class="m ${cls}">${adjunto(m)}${esc(m.texto)}<small>${esc(m.quien)} · ${hora(m.ts)}</small></div>`; }
   const opciones = etiquetas.map(e=>`<option ${e===c.etiqueta?'selected':''}>${e}</option>`).join('');
   box.innerHTML=`
     <div class="cab">
@@ -305,9 +467,12 @@ async function abrirChat(numero, silencioso){
       <button class="sec" onclick="editarNombre('${c.numero}','${esc(c.nombre)}')">✎ Nombre</button>
     </div>
     <div class="msgs" id="msgs">${msgs||'<div class="vacio">Sin mensajes.</div>'}</div>
-    <div class="resp"><textarea id="txtResp" rows="2" placeholder="Escribe como asesor… (al enviar, el bot se pausa ${pausaHoras} h con este cliente)">${esc(borrador)}</textarea><button onclick="enviar('${c.numero}')">Enviar</button></div>`;
+    ${c.ventana_abierta
+      ? `<div class="resp"><textarea id="txtResp" rows="2" placeholder="Escribe como asesor… (al enviar, el bot se pausa ${pausaHoras} h con este cliente)">${esc(borrador)}</textarea><button onclick="enviar('${c.numero}')">Enviar</button></div>`
+      : `<div class="cerrada"><small><b>Este cliente lleva más de 24 h sin escribir.</b> WhatsApp solo permite enviarle una <b>plantilla aprobada</b>. Cuando él responda, podrás escribirle libre.</small>
+          <div class="f">${selectPlantillas('plChat')}<input id="plChatVar" placeholder="Variable {{2}} (si aplica)"><button class="oro" onclick="enviarPlantillaChat('${c.numero}')">Enviar plantilla</button></div></div>`}`;
   const ms=document.getElementById('msgs'); if(scrollAbajo) ms.scrollTop=ms.scrollHeight;
-  document.getElementById('txtResp').addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); enviar(c.numero); } });
+  const ta=document.getElementById('txtResp'); if(ta) ta.addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); enviar(c.numero); } });
 }
 async function enviar(numero){
   const t=document.getElementById('txtResp'); const texto=t.value.trim(); if(!texto) return;
@@ -328,14 +493,16 @@ function pintarKpis(){
     <div class="kpi"><b>${resumen.ventana||0}</b><span>se les puede escribir libre</span></div>
     <div class="kpi"><b>${resumen.compraron||0}</b><span>compraron</span></div>
     <div class="kpi"><b>${resumen.sin_leer||0}</b><span>chats sin leer</span></div>
-    <div class="kpi"><b>${resumen.tienda||0}</b><span>registrados por fuera</span></div>`;
+    <div class="kpi"><b>${resumen.tienda||0}</b><span>registrados por fuera</span></div>
+    <div class="kpi"><b>${resumen.cumplen||0}</b><span>cumplen esta semana</span></div>`;
+  const nc=document.getElementById('nCumple'); if(nc) nc.textContent=resumen.cumplen||0;
   const s=document.getElementById('filtroEtiqueta'); if(s.options.length<=1) for(const e of etiquetas){ const o=document.createElement('option'); o.value=e; o.textContent=e; s.appendChild(o); }
   const so=document.getElementById('filtroOrigen'); if(so.options.length<=1) for(const e of origenes){ const o=document.createElement('option'); o.value=e; o.textContent=e; so.appendChild(o); }
 }
 function clientesFiltrados(){
   const f=(document.getElementById('buscarCli').value||'').toLowerCase(); const et=document.getElementById('filtroEtiqueta').value; const v=document.getElementById('filtroVentana').value; const og=document.getElementById('filtroOrigen').value;
   return contactos.filter(c => (!f || (c.nombre||'').toLowerCase().includes(f) || c.numero.includes(f) || (c.notas||'').toLowerCase().includes(f))
-    && (!et || c.etiqueta===et) && (!og || c.origen===og) && (!v || (v==='abierta')===c.ventana_abierta));
+    && (!et || c.etiqueta===et) && (!og || c.origen===og) && (!v || (v==='abierta')===c.ventana_abierta) && (!filtroCumple || c.cumple_semana));
 }
 function pintarClientes(){
   const tb=document.getElementById('tbodyCli'); tb.innerHTML='';
@@ -343,14 +510,15 @@ function pintarClientes(){
     const tr=document.createElement('tr');
     tr.innerHTML=`<td><input type="checkbox" style="width:auto" ${seleccion.has(c.numero)?'checked':''} onchange="marcar('${c.numero}',this.checked)"></td>
       <td><input value="${esc(c.nombre)}" placeholder="Sin nombre" onchange="guardarContacto('${c.numero}',{nombre:this.value})"></td>
-      <td>${c.total_msgs>0?`<a href="#" onclick="sel='${c.numero}';ir('bandeja');abrirChat('${c.numero}');return false">${fmtNum(c.numero)}</a>`:fmtNum(c.numero)}<br><span class="origen">${esc(c.origen)}</span></td>
+      <td><a href="#" onclick="sel='${c.numero}';ir('bandeja');abrirChat('${c.numero}');return false">${fmtNum(c.numero)}</a><br><span class="origen">${esc(c.origen)}</span></td>
       <td><select onchange="guardarContacto('${c.numero}',{etiqueta:this.value})">${etiquetas.map(e=>`<option ${e===c.etiqueta?'selected':''}>${e}</option>`).join('')}</select></td>
       <td style="text-align:center"><input type="checkbox" style="width:auto" title="Autorizó promociones" ${c.autoriza?'checked':''} onchange="guardarContacto('${c.numero}',{autoriza:this.checked})"></td>
+      <td><div style="display:flex;align-items:center;gap:6px"><input class="${c.cumple_semana?'cumple-si':''}" style="width:76px" value="${esc(c.cumple)}" placeholder="DD/MM" onchange="guardarContacto('${c.numero}',{cumple:this.value})">${c.cumple_semana?'<span title="Cumple esta semana">🎂</span>':''}</div></td>
       <td class="oculta-m"><small style="color:var(--mut)">${hora(c.ultimo_msg)}</small><br><small>${esc((c.ultimo_texto||'').slice(0,50))}</small></td>
       <td class="oculta-m">${c.total_msgs}</td>
       <td>${c.ventana_abierta?'<span class="ok">✓ hasta '+hora(c.ventana_hasta)+'</span>':'<span class="no">plantilla</span>'}</td>
       <td class="oculta-m"><input value="${esc(c.notas)}" placeholder="Notas…" onchange="guardarContacto('${c.numero}',{notas:this.value})"></td>
-      <td><a href="https://wa.me/${c.numero}" target="_blank" title="Abrir en WhatsApp">↗</a></td>`;
+      <td style="white-space:nowrap"><button class="sec" style="padding:5px 10px;font-size:13px;color:var(--oro2);font-weight:600" onclick="sel='${c.numero}';ir('bandeja');abrirChat('${c.numero}')">💬 Escribir</button></td>`;
     tb.appendChild(tr);
   }
   document.getElementById('cuentaSel').textContent = seleccion.size? seleccion.size+' seleccionados' : '';
@@ -366,7 +534,7 @@ function remarketingSeleccion(){
 /* ---------- Agregar e importar clientes ---------- */
 function llenarSelect(id, valores, elegido){ document.getElementById(id).innerHTML = valores.map(v=>`<option ${v===elegido?'selected':''}>${esc(v)}</option>`).join(''); }
 function abrirAgregar(){
-  for(const id of ['aNumero','aNombre','aNotas']) document.getElementById(id).value='';
+  for(const id of ['aNumero','aNombre','aNotas','aCumple']) document.getElementById(id).value='';
   document.getElementById('aAutoriza').checked=false; document.getElementById('aError').textContent='';
   llenarSelect('aOrigen', origenes.filter(o=>o!=='WhatsApp'), document.getElementById('aOrigen').value || 'Isla Villacentro');
   llenarSelect('aEtiqueta', etiquetas, 'nuevo');
@@ -375,13 +543,13 @@ function abrirAgregar(){
 async function guardarNuevo(otro){
   const body={numero:document.getElementById('aNumero').value, nombre:document.getElementById('aNombre').value.trim(),
     origen:document.getElementById('aOrigen').value, etiqueta:document.getElementById('aEtiqueta').value,
-    notas:document.getElementById('aNotas').value.trim(), autoriza:document.getElementById('aAutoriza').checked};
+    notas:document.getElementById('aNotas').value.trim(), autoriza:document.getElementById('aAutoriza').checked, cumple:document.getElementById('aCumple').value.trim()};
   if(!body.numero.trim()){ document.getElementById('aError').textContent='Escribe el celular.'; return; }
   try{
     const j=await api('/api/agregar',{method:'POST',body:JSON.stringify(body)});
     toast(j.resultado==='nuevo'?'Cliente agregado':'Ese número ya existía: se completaron sus datos');
     cargar();
-    if(otro){ for(const id of ['aNumero','aNombre','aNotas']) document.getElementById(id).value=''; document.getElementById('aAutoriza').checked=false;
+    if(otro){ for(const id of ['aNumero','aNombre','aNotas','aCumple']) document.getElementById(id).value=''; document.getElementById('aAutoriza').checked=false;
       document.getElementById('aError').textContent=''; document.getElementById('aNumero').focus(); }
     else document.getElementById('dlgAgregar').close();
   }catch(e){ document.getElementById('aError').textContent=e.message; }
@@ -415,14 +583,14 @@ async function leerArchivo(){
     const busca=(pal)=>cab.findIndex(h=>pal.some(p=>h.includes(p)));
     let iNum=busca(['celular','telefono','numero','movil','whatsapp','cel','tel']);
     let iNom=busca(['nombre','cliente']); const iNot=busca(['nota','observ','comentario']);
-    const iAut=busca(['autoriza','acepta','promo','permiso']); const iEti=busca(['etiqueta']);
+    const iAut=busca(['autoriza','acepta','promo','permiso']); const iEti=busca(['etiqueta']); const iCum=busca(['cumple','nacimiento','fecha de nac']);
     let datos=filas.slice(1), inicio=2;
     if(iNum<0){ // sin encabezados: se asume columna A = nombre, B = celular
       iNom=0; iNum=1; datos=filas; inicio=1;
       if(filas[0].length<2){ vista.textContent='No encontré una columna de celular. Pon encabezados "Nombre" y "Celular" en la primera fila.'; return; }
     }
     filasImport=datos.map((r,k)=>({_fila:k+inicio, numero:r[iNum], nombre:iNom>=0?String(r[iNom]).trim():'',
-      notas:iNot>=0?String(r[iNot]).trim():'', autoriza:iAut>=0?String(r[iAut]).trim():'', etiqueta:iEti>=0?String(r[iEti]).trim().toLowerCase():''}))
+      notas:iNot>=0?String(r[iNot]).trim():'', cumple:iCum>=0?r[iCum]:'', autoriza:iAut>=0?String(r[iAut]).trim():'', etiqueta:iEti>=0?String(r[iEti]).trim().toLowerCase():''}))
       .filter(r=>String(r.numero).trim()!=='');
     const ej=filasImport.slice(0,3).map(r=>`${r.nombre||'(sin nombre)'} · ${r.numero}`).join('; ');
     vista.innerHTML=`<b style="color:var(--txt)">${filasImport.length} clientes encontrados.</b> Ejemplo: ${esc(ej)}`;
@@ -436,9 +604,9 @@ async function importar(){
     const j=await api('/api/importar',{method:'POST',body:JSON.stringify({filas:filasImport, origen:document.getElementById('iOrigen').value, autoriza_todos:document.getElementById('iAutoriza').checked})});
     res.style.color='var(--txt)';
     res.innerHTML=`<span class="ok">${j.nuevos} clientes nuevos</span> · ${j.actualizados} ya existían (se completaron sus datos)`+
-      (j.total_invalidos?`<br><span style="color:#f2a6a6">${j.total_invalidos} números no válidos, filas: ${j.invalidos.slice(0,15).map(x=>x.fila).join(', ')}${j.total_invalidos>15?'…':''}</span>`:'');
+      (j.total_invalidos?`<br><span style="color:#c0392b">${j.total_invalidos} números no válidos, filas: ${j.invalidos.slice(0,15).map(x=>x.fila).join(', ')}${j.total_invalidos>15?'…':''}</span>`:'');
     filasImport=[]; cargar();
-  }catch(e){ res.style.color='#f2a6a6'; res.textContent='Error: '+e.message; b.disabled=false; }
+  }catch(e){ res.style.color='#c0392b'; res.textContent='Error: '+e.message; b.disabled=false; }
 }
 
 /* ---------- Campañas ---------- */
@@ -447,7 +615,7 @@ function pintarDestinatarios(){
   if(!campDest.length){ el.innerHTML='Ninguno seleccionado. Ve a <a href="#" onclick="ir(\'clientes\');return false">Clientes</a>, marca las casillas y pulsa "Remarketing a seleccionados".'; return; }
   const abiertos = campDest.filter(n=>{ const c=contactos.find(x=>x.numero===n); return c&&c.ventana_abierta; }).length;
   const sinPermiso = campDest.filter(n=>{ const c=contactos.find(x=>x.numero===n); return c && c.origen!=='WhatsApp' && !c.autoriza; }).length;
-  el.innerHTML=`<b style="color:var(--txt)">${campDest.length} clientes</b> · ${abiertos} dentro de 24 h (mensaje libre) · ${campDest.length-abiertos} requieren plantilla${sinPermiso?` · <span style="color:#f2a6a6">${sinPermiso} sin autorización (no se les enviará)</span>`:''}
+  el.innerHTML=`<b style="color:var(--txt)">${campDest.length} clientes</b> · ${abiertos} dentro de 24 h (mensaje libre) · ${campDest.length-abiertos} requieren plantilla${sinPermiso?` · <span style="color:#c0392b">${sinPermiso} sin autorización (no se les enviará)</span>`:''}
     <button class="sec" style="margin-left:8px;padding:4px 10px" onclick="campDest=[];pintarDestinatarios()">Limpiar</button>`;
 }
 function modoCampana(){ const p=document.getElementById('cModo').value==='plantilla'; document.getElementById('cTextoBox').style.display=p?'none':'block'; document.getElementById('cPlantillaBox').style.display=p?'block':'none'; }
@@ -471,7 +639,7 @@ async function cargarCampanas(){
   el.innerHTML = j.campanas.map(c=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)">
     <b style="color:var(--txt)">${esc(c.nombre)}</b> <small>· ${hora(c.ts)} · ${c.modo}</small><br>
     <small>${esc((c.contenido||'').slice(0,160))}</small><br>
-    <span class="ok">${c.enviados} enviados</span> · <span style="color:#f2a6a6">${c.fallidos} fallidos</span>
+    <span class="ok">${c.enviados} enviados</span> · <span style="color:#c0392b">${c.fallidos} fallidos</span>
     ${c.detalle.filter(d=>!d.ok).slice(0,5).map(d=>`<br><small>· ${fmtNum(d.numero)}: ${esc(d.error)}</small>`).join('')}
   </div>`).join('');
 }
