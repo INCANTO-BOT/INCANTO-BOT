@@ -97,6 +97,10 @@ dialog h3{margin:0 0 4px;font-size:17px}dialog p.sub{color:var(--mut);margin:0 0
 .cumple-si{border-color:var(--oro)!important}
 .cerrada{padding:10px 16px;border-top:1px solid var(--line);background:#fbefd3;display:flex;flex-direction:column;gap:8px}
 .cerrada small{color:#6b4e00;line-height:1.4}.cerrada .f{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.cerrada select{flex:1;min-width:200px;width:auto}.cerrada input{width:200px}
+.plVars{display:flex;flex-direction:column;gap:6px;width:100%;margin-top:6px}
+.plVars .prev{font-size:13px;line-height:1.45;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.05);white-space:pre-wrap}
+.plVars .fv{display:flex;gap:8px;align-items:center}.plVars .fv span{min-width:42px;font-size:12px;font-weight:600}
+.plVars .fv input{flex:1;width:auto;min-width:0}.plVars .nota{font-size:12px;opacity:.8}
 .avisoN{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.45;background:var(--bg3);color:var(--mut)}
 .avisoN.ok{background:#e7f4ec;color:#1d4d31}.avisoN.pl{background:#fbefd3;color:#6b4e00}
 button.filtro-on{background:#e7f4ec;color:var(--oro2);border-color:var(--oro)}
@@ -210,12 +214,10 @@ button.filtro-on{background:#e7f4ec;color:var(--oro2);border-color:var(--oro)}
           <textarea id="cTexto" rows="4" placeholder="Hola {nombre}, esta semana tenemos 20% en Coco Mademoiselle y La Vie Est Belle. ¿Te aparto una?"></textarea>
         </div>
         <div id="cPlantillaBox" style="display:none">
-          <div class="g2">
-            <div><label>Nombre exacto de la plantilla</label><input id="cPlantilla" placeholder="promo_semana"></div>
-            <div><label>Idioma de la plantilla</label><input id="cIdioma" value="es"></div>
-          </div>
-          <label>Variables del cuerpo ({{1}}, {{2}}…), una por línea. Puedes usar {nombre}.</label>
-          <textarea id="cParams" rows="3" placeholder="{nombre}&#10;20%"></textarea>
+          <label>Plantilla aprobada</label>
+          <div id="cPlBox"></div>
+          <label>Variables de la plantilla. Deja <code>{nombre}</code> donde va el nombre de cada cliente.</label>
+          <div id="cPlVars" class="plVars"></div>
         </div>
         <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
           <button class="oro" id="btnEnviarCamp" onclick="enviarCampana()">Enviar campaña</button>
@@ -270,7 +272,7 @@ button.filtro-on{background:#e7f4ec;color:var(--oro2);border-color:var(--oro)}
   <div class="avisoN" id="nAviso">Escribe el número para ver cómo se le puede escribir.</div>
   <div id="nLibre" style="display:none"><label>Mensaje</label><textarea id="nTexto" rows="3" placeholder="Hola, te escribo de Incanto…"></textarea></div>
   <div id="nPlantilla"><label>Plantilla aprobada</label><div id="nPlBox"></div>
-    <label>Variable {{2}} (si la plantilla la usa)</label><input id="nPlVar" placeholder="Ej: 20% en Yara"></div>
+    <div id="nPlVars" class="plVars"></div></div>
   <p id="nError" style="color:#c0392b;margin:8px 0 0;font-size:13px"></p>
   <div class="acciones">
     <button class="sec" onclick="document.getElementById('dlgNuevo').close()">Cancelar</button>
@@ -365,18 +367,32 @@ async function guardarContexto(){
   b.disabled=false;
 }
 /* ---------- Iniciar conversación / plantillas ---------- */
-let plantillas = [], plantillasAviso = '';
+let plantillas = [], plantillasAviso = '', plChatNum = null;
 async function cargarPlantillas(){ try{ const j=await api('/api/plantillas'); plantillas=j.plantillas||[]; plantillasAviso=j.aviso||''; }catch(e){} }
-function selectPlantillas(id){
+function selectPlantillas(id, varsId){
   if(!plantillas.length) return `<input id="${id}" placeholder="Nombre exacto de la plantilla aprobada en Meta" style="flex:1;min-width:200px" title="${esc(plantillasAviso)}">`;
-  return `<select id="${id}">${plantillas.map(t=>`<option value="${esc(t.nombre)}" data-idioma="${esc(t.idioma)}">${esc(t.nombre)} — ${esc(t.cuerpo.slice(0,60))}</option>`).join('')}</select>`;
+  return `<select id="${id}" onchange="pintarVars('${id}','${varsId}')">${plantillas.map(t=>`<option value="${esc(t.nombre)}" data-idioma="${esc(t.idioma)}">${esc(t.nombre)} — ${esc(t.cuerpo.slice(0,60))}</option>`).join('')}</select>`;
 }
-function datosPlantilla(id, varId){
+/* Un campo por cada variable ({{1}}, {{2}}…) de la plantilla elegida, con el texto de la plantilla a la vista. */
+function pintarVars(id, varsId, valores){
+  const el=document.getElementById(id), box=document.getElementById(varsId); if(!el||!box) return;
+  const t=plantillas.find(x=>x.nombre===(el.value||'').trim());
+  if(!t){ box.innerHTML=`${plantillasAviso?`<div class="nota">${esc(plantillasAviso)}</div>`:''}<div class="fv"><span>{{2}}</span><input data-v="2" placeholder="Variable {{2}} (si la plantilla la usa)"></div>`; }
+  else{
+    let h=`<div class="prev">${esc(t.cuerpo)}</div>`;
+    for(let i=1;i<=t.variables;i++) h+=`<div class="fv"><span>{{${i}}}</span><input data-v="${i}" value="${i===1?'{nombre}':''}" placeholder="${i===1?'{nombre} pone el nombre del cliente':'Texto que va en {{'+i+'}}'}"></div>`;
+    box.innerHTML=h;
+  }
+  if(valores) box.querySelectorAll('input[data-v]').forEach((inp,i)=>{ if(valores[i]!==undefined) inp.value=valores[i]; });
+}
+function datosPlantilla(id, varsId){
   const el=document.getElementById(id); const nombre=(el.value||'').trim(); const opt=el.selectedOptions&&el.selectedOptions[0];
-  const idioma=opt?opt.dataset.idioma||'es':'es'; const v=(document.getElementById(varId).value||'').trim();
-  const t=plantillas.find(x=>x.nombre===nombre); const n=t?t.variables:(v?2:1);
-  const params=[]; if(n>=1) params.push('{nombre}'); if(n>=2) params.push(v); for(let i=3;i<=n;i++) params.push(v);
-  return {plantilla:nombre, idioma, params};
+  const idioma=opt?opt.dataset.idioma||'es':'es'; const t=plantillas.find(x=>x.nombre===nombre);
+  const vals=[...document.querySelectorAll('#'+varsId+' input[data-v]')].map(i=>i.value.trim());
+  let params, falta='';
+  if(t){ params=vals.slice(0,t.variables); const i=params.findIndex(v=>!v); if(i>=0) falta=`Llena la variable {{${i+1}}} de la plantilla.`; }
+  else{ params=['{nombre}']; if(vals[0]) params.push(vals[0]); }
+  return {plantilla:nombre, idioma, params, falta};
 }
 function numeroNormal(v){ let d=(v||'').replace(/\D/g,''); if(d.length===10&&d.startsWith('3')) d='57'+d; return d; }
 function avisoNuevo(){
@@ -390,25 +406,27 @@ function avisoNuevo(){
   document.getElementById('nBtn').textContent=libre?'Enviar mensaje':'Enviar plantilla';
 }
 async function abrirNuevo(){
-  for(const id of ['nNumero','nNombre','nTexto','nPlVar']) document.getElementById(id).value=''; document.getElementById('nError').textContent='';
+  for(const id of ['nNumero','nNombre','nTexto']) document.getElementById(id).value=''; document.getElementById('nError').textContent='';
   if(!plantillas.length) await cargarPlantillas();
-  document.getElementById('nPlBox').innerHTML=selectPlantillas('nPl'); avisoNuevo();
+  document.getElementById('nPlBox').innerHTML=selectPlantillas('nPl','nPlVars'); pintarVars('nPl','nPlVars'); avisoNuevo();
   document.getElementById('dlgNuevo').showModal(); document.getElementById('nNumero').focus();
 }
 async function iniciarChat(){
   const n=numeroNormal(document.getElementById('nNumero').value); const c=contactos.find(x=>x.numero===n); const libre=!!(c&&c.ventana_abierta);
   const body={numero:n, nombre:document.getElementById('nNombre').value.trim(), origen:'Isla Villacentro'};
-  if(libre) body.texto=document.getElementById('nTexto').value.trim(); else Object.assign(body, datosPlantilla('nPl','nPlVar'));
+  let falta=''; if(libre) body.texto=document.getElementById('nTexto').value.trim(); else { const d=datosPlantilla('nPl','nPlVars'); falta=d.falta; delete d.falta; Object.assign(body, d); }
   if(n.length<11){ document.getElementById('nError').textContent='Escribe el celular completo.'; return; }
   if(libre&&!body.texto){ document.getElementById('nError').textContent='Escribe el mensaje.'; return; }
   if(!libre&&!body.plantilla){ document.getElementById('nError').textContent='Elige o escribe la plantilla.'; return; }
+  if(falta){ document.getElementById('nError').textContent=falta; return; }
   const b=document.getElementById('nBtn'); b.disabled=true;
   try{ const j=await api('/api/iniciar',{method:'POST',body:JSON.stringify(body)}); document.getElementById('dlgNuevo').close(); toast('Mensaje enviado'); await cargar(); sel=j.numero; ir('bandeja'); abrirChat(j.numero); }
   catch(e){ document.getElementById('nError').textContent=e.message; }
   b.disabled=false;
 }
 async function enviarPlantillaChat(numero){
-  const d=datosPlantilla('plChat','plChatVar'); if(!d.plantilla){ toast('Elige la plantilla'); return; }
+  const d=datosPlantilla('plChat','plChatVars'); if(!d.plantilla){ toast('Elige la plantilla'); return; }
+  if(d.falta){ toast(d.falta); return; } delete d.falta;
   try{ await api('/api/enviar',{method:'POST',body:JSON.stringify({numero,...d})}); toast('Plantilla enviada'); await abrirChat(numero); await cargar(); }
   catch(e){ toast('No se pudo enviar: '+e.message); }
 }
@@ -423,7 +441,7 @@ async function cargar(){
   try{ const j = await api('/api/contactos'); contactos=j.contactos; etiquetas=j.etiquetas; resumen=j.resumen; origenes=j.origenes||[]; pausaHoras=j.pausa_horas||2; }catch(e){ return; }
   const nl = resumen.sin_leer||0; const b=document.getElementById('nNoLeidos'); b.style.display=nl?'inline':'none'; b.textContent=nl;
   pintarLista(); pintarKpis(); pintarClientes();
-  if(sel && document.activeElement.tagName!=='TEXTAREA') abrirChat(sel, true);
+  if(sel && document.activeElement.tagName!=='TEXTAREA' && !(document.activeElement.closest && document.activeElement.closest('.cerrada'))) abrirChat(sel, true);
 }
 
 /* ---------- Bandeja ---------- */
@@ -454,6 +472,7 @@ async function abrirChat(numero, silencioso){
     const nb=document.getElementById('nNoLeidos'); nb.style.display=resumen.sin_leer?'inline':'none'; nb.textContent=resumen.sin_leer; }
   const scrollAbajo = !silencioso || (box.querySelector('.msgs') && (box.querySelector('.msgs').scrollTop+box.querySelector('.msgs').clientHeight >= box.querySelector('.msgs').scrollHeight-40));
   const borrador = box.querySelector('textarea') ? box.querySelector('textarea').value : '';
+  const plAntes = document.getElementById('plChat') ? {pl:document.getElementById('plChat').value, vals:[...box.querySelectorAll('#plChatVars input[data-v]')].map(i=>i.value)} : null;
   let msgs='';
   for(const m of j.mensajes){ const cls = m.quien==='cliente'?'cliente': m.quien==='asesor'?'asesor': m.quien==='campaña'?'campaña': m.quien.includes('seguimiento')?'seg':'bot';
     msgs+=`<div class="m ${cls}">${adjunto(m)}${esc(m.texto)}<small>${esc(m.quien)} · ${hora(m.ts)}</small></div>`; }
@@ -470,7 +489,10 @@ async function abrirChat(numero, silencioso){
     ${c.ventana_abierta
       ? `<div class="resp"><textarea id="txtResp" rows="2" placeholder="Escribe como asesor… (al enviar, el bot se pausa ${pausaHoras} h con este cliente)">${esc(borrador)}</textarea><button onclick="enviar('${c.numero}')">Enviar</button></div>`
       : `<div class="cerrada"><small><b>Este cliente lleva más de 24 h sin escribir.</b> WhatsApp solo permite enviarle una <b>plantilla aprobada</b>. Cuando él responda, podrás escribirle libre.</small>
-          <div class="f">${selectPlantillas('plChat')}<input id="plChatVar" placeholder="Variable {{2}} (si aplica)"><button class="oro" onclick="enviarPlantillaChat('${c.numero}')">Enviar plantilla</button></div></div>`}`;
+          <div class="f">${selectPlantillas('plChat','plChatVars')}<button class="oro" onclick="enviarPlantillaChat('${c.numero}')">Enviar plantilla</button></div><div id="plChatVars" class="plVars"></div></div>`}`;
+  const ps=document.getElementById('plChat');
+  if(ps){ const mismo=plAntes&&plChatNum===numero; if(mismo&&plAntes.pl) ps.value=plAntes.pl; pintarVars('plChat','plChatVars', mismo?plAntes.vals:null); }
+  plChatNum=numero;
   const ms=document.getElementById('msgs'); if(scrollAbajo) ms.scrollTop=ms.scrollHeight;
   const ta=document.getElementById('txtResp'); if(ta) ta.addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); enviar(c.numero); } });
 }
@@ -618,14 +640,21 @@ function pintarDestinatarios(){
   el.innerHTML=`<b style="color:var(--txt)">${campDest.length} clientes</b> · ${abiertos} dentro de 24 h (mensaje libre) · ${campDest.length-abiertos} requieren plantilla${sinPermiso?` · <span style="color:#c0392b">${sinPermiso} sin autorización (no se les enviará)</span>`:''}
     <button class="sec" style="margin-left:8px;padding:4px 10px" onclick="campDest=[];pintarDestinatarios()">Limpiar</button>`;
 }
-function modoCampana(){ const p=document.getElementById('cModo').value==='plantilla'; document.getElementById('cTextoBox').style.display=p?'none':'block'; document.getElementById('cPlantillaBox').style.display=p?'block':'none'; }
+async function modoCampana(){ const p=document.getElementById('cModo').value==='plantilla'; document.getElementById('cTextoBox').style.display=p?'none':'block'; document.getElementById('cPlantillaBox').style.display=p?'block':'none';
+  if(!p) return; if(!plantillas.length) await cargarPlantillas();
+  const lista=!!plantillas.length, actual=document.getElementById('cPl');
+  if(!actual || (actual.tagName==='SELECT')!==lista){ document.getElementById('cPlBox').innerHTML=selectPlantillas('cPl','cPlVars'); pintarVars('cPl','cPlVars'); }
+}
 async function enviarCampana(){
   if(!campDest.length){ toast('Selecciona clientes primero'); return; }
   const modo=document.getElementById('cModo').value;
-  const body={numeros:campDest, modo, nombre:document.getElementById('cNombre').value, texto:document.getElementById('cTexto').value,
-    plantilla:document.getElementById('cPlantilla').value, idioma:document.getElementById('cIdioma').value,
-    params:document.getElementById('cParams').value.split('\n').map(s=>s.trim()).filter(Boolean)};
-  if(!confirm(`¿Enviar a ${campDest.length} clientes?`)) return;
+  const body={numeros:campDest, modo, nombre:document.getElementById('cNombre').value, texto:document.getElementById('cTexto').value};
+  if(modo==='plantilla'){
+    if(!document.getElementById('cPl')) await modoCampana();
+    const d=datosPlantilla('cPl','cPlVars'); if(!d.plantilla){ toast('Elige la plantilla'); return; }
+    if(d.falta){ toast(d.falta); return; } delete d.falta; Object.assign(body, d);
+  }
+  if(!confirm(modo==='plantilla' ? `¿Enviar la plantilla ${body.plantilla} a ${campDest.length} clientes?` : `¿Enviar a ${campDest.length} clientes?`)) return;
   const b=document.getElementById('btnEnviarCamp'); b.disabled=true; document.getElementById('cEstado').textContent='Enviando…';
   try{ const j=await api('/api/campana',{method:'POST',body:JSON.stringify(body)});
     document.getElementById('cEstado').textContent=`Listo: ${j.enviados} enviados, ${j.fallidos} no enviados.`; campDest=[]; seleccion.clear(); pintarDestinatarios(); cargarCampanas(); cargar(); }
