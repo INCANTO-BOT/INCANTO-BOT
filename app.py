@@ -20,7 +20,9 @@ Opcionales:
   CATALOGO_PDF_URL   link público a un PDF del catálogo (si hay catalogo.pdf en
                      el repositorio, se usa ese automáticamente)
   CATALOGO_WEB_URL   archivo de productos de la página web (por defecto
-                     www.incantoperfumeria.com/catalogo-data.js). El bot lo lee
+                     www.incantoperfumeria.com/catalogo-data.js). Los cambios hechos
+                     en el administrador de la página se leen de /api/catalogo.php
+                     (o de CATALOGO_CAMBIOS_URL si se define). El bot lo lee
                      solo cuando pulsas "Actualizar ahora" en el panel (y una
                      única vez al arrancar si nunca se ha leído).
 """
@@ -64,6 +66,10 @@ VENTANA_24H = 24 * 3600      # WhatsApp solo permite texto libre 24 h después d
 ETIQUETAS = ["nuevo", "interesado", "cotizó", "compró", "pide asesor", "frío"]
 ORIGENES = ["WhatsApp", "Isla Villacentro", "Página web", "Otro"]
 CATALOGO_WEB_URL = os.getenv("CATALOGO_WEB_URL", "https://www.incantoperfumeria.com/catalogo-data.js")
+# Cambios hechos desde el administrador de la página (perfumes nuevos, ocultos, sale,
+# precios): la web los guarda aparte del archivo base y los entrega en esta dirección.
+CATALOGO_CAMBIOS_URL = (os.getenv("CATALOGO_CAMBIOS_URL", "").strip()
+                        or CATALOGO_WEB_URL.rsplit("/", 1)[0] + "/api/catalogo.php")
 
 API_URL = f"https://graph.facebook.com/v21.0/{PHONE_NUMBER_ID}/messages"
 claude = Anthropic(api_key=ANTHROPIC_API_KEY)
@@ -339,20 +345,64 @@ def _parsear_objeto_js(cuerpo: str) -> dict:
     return d
 
 
-def parsear_catalogo_web(js: str) -> dict:
-    """Extrae perfumes, precios, sale y acordes del archivo catalogo-data.js."""
+def _num(v) -> float:
+    try:
+        return float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _presentable(txt) -> str:
+    """Los perfumes creados en el administrador suelen venir en minúsculas: 'falcon leather' → 'Falcon Leather'."""
+    txt = str(txt or "").strip()
+    return txt.title() if txt and txt == txt.lower() else txt
+
+
+def parsear_catalogo_web(js: str, cambios: dict = None) -> dict:
+    """Extrae perfumes, precios, sale y acordes del archivo catalogo-data.js y le aplica
+    los cambios hechos en el administrador de la página (`cambios` = el bloque "ov" de
+    api/catalogo.php): ediciones por referencia, perfumes nuevos, ocultos, sale y precios.
+    El resultado es lo mismo que ve un cliente en la web."""
     js = _js_sin_comentarios(js)
-    perfumes = []
+    cambios = cambios if isinstance(cambios, dict) else {}
+    ediciones = cambios.get("refs") if isinstance(cambios.get("refs"), dict) else {}
+    crudos = []
     for m in re.finditer(r"\{([^{}]*?\bref\s*:\s*\"[^\"]+\"[^{}]*)\}", js):
         p = _parsear_objeto_js(m.group(1))
-        if not p.get("nombre") or not p.get("ref"):
-            continue                                   # es una entrada de SALE u otra cosa
-        nombre = p["nombre"].strip()
-        if (p.get("sinFoto") or p.get("precio50") is not None or "prueba" in nombre.lower()
-                or p.get("oculto") or p.get("agotado") or p.get("disponible") is False
-                or p.get("activo") is False):
+        if p.get("nombre") and p.get("ref"):           # si no, es una entrada de SALE u otra cosa
+            crudos.append(p)
+    vistos = {p["ref"] for p in crudos}
+    for n in (cambios.get("nuevos") if isinstance(cambios.get("nuevos"), list) else []):
+        if isinstance(n, dict) and n.get("ref") and n.get("nombre") and n["ref"] not in vistos:
+            vistos.add(n["ref"])
+            crudos.append({k: v for k, v in n.items() if k != "foto"})
+
+    sale = {}
+    m = re.search(r"SALE\s*=\s*\[(.*?)\]\s*;", js, flags=re.S)
+    if m:
+        for ref, pct in re.findall(r'ref\s*:\s*"([^"]+)"\s*,\s*pct\s*:\s*(\d+)', m.group(1)):
+            sale[ref] = int(pct)
+
+    perfumes = []
+    for p in crudos:
+        ed = ediciones.get(p["ref"])
+        if isinstance(ed, dict):
+            p.update({k: v for k, v in ed.items() if k != "foto" and v is not None})
+        if "salePct" in p:                             # lo que diga el administrador manda sobre SALE
+            pct = _num(p.get("salePct"))
+            if pct > 0:
+                sale[p["ref"]] = int(round(pct))
+            else:
+                sale.pop(p["ref"], None)
+        nombre = str(p.get("nombre") or "").strip()
+        if (not nombre or "prueba" in nombre.lower() or p.get("oculto") or p.get("agotado")
+                or p.get("disponible") is False or p.get("activo") is False):
+            sale.pop(p["ref"], None)
             continue                                   # producto de prueba u oculto
+        p["nombre"] = _presentable(nombre)
+        p["casa"] = _presentable(p.get("casa"))
         perfumes.append(p)
+
     acordes = {}
     for ref, lista in re.findall(r'ACORDES\[\s*"([^"]+)"\s*\]\s*=\s*\[([^\]]*)\]', js):
         acordes[ref] = [a for a in re.findall(r'"([^"]+)"', lista)]
@@ -361,11 +411,9 @@ def parsear_catalogo_web(js: str) -> dict:
     if m:
         for k, v in re.findall(r"(\w+)\s*:\s*(\d+)", m.group(1)):
             precios[k] = int(v)
-    sale = {}
-    m = re.search(r"SALE\s*=\s*\[(.*?)\]\s*;", js, flags=re.S)
-    if m:
-        for ref, pct in re.findall(r'ref\s*:\s*"([^"]+)"\s*,\s*pct\s*:\s*(\d+)', m.group(1)):
-            sale[ref] = int(pct)
+    for k, v in (cambios.get("precios") if isinstance(cambios.get("precios"), dict) else {}).items():
+        if _num(v) > 0:
+            precios[k] = int(_num(v))
     return {"perfumes": perfumes, "acordes": acordes, "precios": precios, "sale": sale}
 
 
@@ -391,8 +439,9 @@ def texto_catalogo(datos: dict) -> str:
     if en_sale:
         out.append("- EN PROMOCIÓN AHORA (descuento sobre 50 y 100 ml):")
         for p, pct in en_sale:
-            out.append(f"  · {p['nombre']} ({p['casa']}): -{pct}% → 50 ml {_cop(p50 * (100 - pct) / 100)}, "
-                       f"100 ml {_cop(p100 * (100 - pct) / 100)}")
+            b50, b100 = _num(p.get("precio50")) or p50, _num(p.get("precio100")) or p100
+            out.append(f"  · {p['nombre']} ({p.get('casa', '')}): -{pct}% → 50 ml {_cop(b50 * (100 - pct) / 100)}, "
+                       f"100 ml {_cop(b100 * (100 - pct) / 100)}")
     else:
         out.append("- No hay promociones vigentes en este momento.")
     out.append("")
@@ -413,6 +462,9 @@ def texto_catalogo(datos: dict) -> str:
                 linea += f" · {notas}"
             if p.get("desc"):
                 linea += f" · {p['desc']}"
+            if _num(p.get("precio50")) > 0 or _num(p.get("precio100")) > 0:
+                linea += (f" · PRECIO PROPIO: 50 ml {_cop(_num(p.get('precio50')) or p50)}, "
+                          f"100 ml {_cop(_num(p.get('precio100')) or p100)}")
             out.append(linea)
     if otros:
         out.append("")
@@ -428,10 +480,23 @@ def sincronizar_catalogo(forzar: bool = False) -> dict:
     """Descarga el catálogo de la web y actualiza lo que el bot sabe. Si falla,
     se conserva la última versión buena."""
     try:
-        r = requests.get(CATALOGO_WEB_URL, timeout=25, headers={"Cache-Control": "no-cache",
-                                                                 "User-Agent": "IncantoBot/1.0"})
+        cab = {"Cache-Control": "no-cache", "Pragma": "no-cache", "User-Agent": "IncantoBot/1.0"}
+        fresco = {"_": int(time.time())}               # evita que un caché devuelva una versión vieja
+        r = requests.get(CATALOGO_WEB_URL, params=fresco, timeout=25, headers=cab)
         r.raise_for_status()
-        datos = parsear_catalogo_web(r.text)
+        r.encoding = "utf-8"
+        # Cambios del administrador de la página. Si la web no tiene ese archivo (404) se
+        # usa solo el catálogo base; cualquier otro fallo conserva el catálogo anterior.
+        cambios = {}
+        rc = requests.get(CATALOGO_CAMBIOS_URL, params=fresco, timeout=40, headers=cab)
+        if rc.status_code != 404:
+            if not rc.ok:
+                raise ValueError(f"no se pudieron leer los cambios del administrador de la web ({rc.status_code})")
+            try:
+                cambios = (rc.json() or {}).get("ov") or {}
+            except Exception:
+                raise ValueError("los cambios del administrador de la web llegaron en un formato que no se pudo leer")
+        datos = parsear_catalogo_web(r.text, cambios)
         if len(datos["perfumes"]) < 10:
             raise ValueError(f"solo se reconocieron {len(datos['perfumes'])} referencias; se conserva el catálogo anterior")
         texto = texto_catalogo(datos)
