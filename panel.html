@@ -105,11 +105,43 @@ dialog h3{margin:0 0 4px;font-size:17px}dialog p.sub{color:var(--mut);margin:0 0
 .avisoN.ok{background:#e7f4ec;color:#1d4d31}.avisoN.pl{background:#fbefd3;color:#6b4e00}
 button.filtro-on{background:#e7f4ec;color:var(--oro2);border-color:var(--oro)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid var(--oro);padding:10px 16px;border-radius:10px;z-index:9;display:none;box-shadow:0 6px 24px rgba(0,0,0,.15)}
+.volver{display:none}
 @media (max-width:760px){
-  .wrap{flex-direction:column;height:auto}
-  .lista{width:auto;max-height:45vh;border-right:0;border-bottom:1px solid var(--line)}
-  .chat{min-height:55vh}.m{max-width:90%}
-  .g2{grid-template-columns:1fr}.top h1{font-size:15px}
+  /* Celular: como WhatsApp, una pantalla a la vez (lista de chats o un chat) */
+  html,body{overflow-x:hidden}
+  body.dentro #app{display:flex!important;flex-direction:column;height:100vh;height:100dvh}
+  body.dentro .vista.act{flex:1;min-height:0;overflow:auto}
+  body.dentro #v-bandeja.act{overflow:hidden;display:flex;flex-direction:column}
+  input,textarea,select{font-size:16px}           /* evita que el iPhone haga zoom al escribir */
+  .top{flex-wrap:wrap;gap:8px;padding:8px 12px;position:static}
+  .top h1{font-size:16px;flex:1;white-space:nowrap}
+  .cat{order:3;flex:1 1 100%;margin:0;padding:4px 4px 4px 8px;font-size:11px;min-width:0}
+  .cat #catTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+  .top>button.sec{order:4;font-size:12px!important;padding:6px 10px!important}
+  .tabs{order:2;width:100%;order:5;justify-content:space-between}
+  .tabs button{flex:1;padding:8px 4px;font-size:14px}
+  .wrap{flex:1;min-height:0;height:auto}
+  #app:has(#v-bandeja.act .wrap.en-chat) .top .cat,#app:has(#v-bandeja.act .wrap.en-chat) .top>button.sec{display:none}
+  .lista{width:100%;border-right:0}
+  .chat{display:none}
+  .wrap.en-chat .lista{display:none}
+  .wrap.en-chat .chat{display:flex;width:100%}
+  .volver{display:inline-block;font-size:22px;line-height:1;padding:4px 12px}
+  .chat .cab{padding:8px 10px;gap:6px}
+  .chat .cab .info{min-width:0;flex:1 1 60%}
+  .chat .cab select{flex:1}
+  .chat .cab button{padding:7px 10px;font-size:13px}
+  .msgs{padding:10px}
+  .m{max-width:86%;font-size:15px}
+  .resp{padding:8px;gap:6px;align-items:flex-end}
+  .resp textarea{min-width:0}
+  .resp button{padding:10px 12px}
+  #btnAdj .txt{display:none}
+  .cerrada select,.cerrada input{min-width:0;width:100%}
+  .pad{padding:12px}
+  .barra input,.barra select{width:100%;min-width:0}
+  table{display:block;overflow-x:auto;white-space:nowrap}
+  .g2{grid-template-columns:1fr}
   .oculta-m{display:none}
 }
 </style>
@@ -326,8 +358,8 @@ async function entrar(){
   try{ localStorage.setItem('incanto_clave', CLAVE); }catch(e){}
   iniciar();
 }
-function salir(){ CLAVE=''; try{localStorage.removeItem('incanto_clave');sessionStorage.removeItem('incanto_clave');}catch(e){} clearInterval(timer); document.getElementById('app').style.display='none'; document.getElementById('login').style.display='block'; }
-function iniciar(){ document.getElementById('login').style.display='none'; document.getElementById('app').style.display='block'; cargar(); cargarCatalogo(); cargarPlantillas(); timer=setInterval(cargar, 12000); }
+function salir(){ CLAVE=''; try{localStorage.removeItem('incanto_clave');sessionStorage.removeItem('incanto_clave');}catch(e){} clearInterval(timer); document.getElementById('app').style.display='none'; document.body.classList.remove('dentro'); document.getElementById('login').style.display='block'; }
+function iniciar(){ document.getElementById('login').style.display='none'; document.getElementById('app').style.display='block'; document.body.classList.add('dentro'); cargar(); cargarCatalogo(); cargarPlantillas(); timer=setInterval(cargar, 12000); }
 function mediaUrl(id, descargar){ return '/api/media/'+encodeURIComponent(id)+'?clave='+encodeURIComponent(CLAVE)+(descargar?'&descargar=1':''); }
 function verImagen(id, nombre){ document.getElementById('imgGrande').src=mediaUrl(id); document.getElementById('imgNombre').textContent=nombre; const a=document.getElementById('imgDescarga'); a.href=mediaUrl(id,true); a.download=nombre; document.getElementById('dlgImg').showModal(); }
 function adjunto(m){
@@ -464,8 +496,10 @@ function pintarLista(){
   secc('', 'Ya leídos · '+leidos.length);
   for(const c of leidos) item(c,false);
 }
+function cerrarChat(){ sel=null; document.querySelector('#v-bandeja .wrap').classList.remove('en-chat'); pintarLista(); }
 async function abrirChat(numero, silencioso){
   sel=numero; if(!silencioso) pintarLista();
+  document.querySelector('#v-bandeja .wrap').classList.add('en-chat');
   let j; try{ j=await api('/api/chat/'+numero); }catch(e){ return; }
   const c=j.contacto; const box=document.getElementById('chat');
   const local=contactos.find(x=>x.numero===numero); if(local && local.no_leidos){ local.no_leidos=0; resumen.sin_leer=Math.max(0,(resumen.sin_leer||1)-1); pintarLista();
@@ -479,6 +513,7 @@ async function abrirChat(numero, silencioso){
   const opciones = etiquetas.map(e=>`<option ${e===c.etiqueta?'selected':''}>${e}</option>`).join('');
   box.innerHTML=`
     <div class="cab">
+      <button class="sec volver" onclick="cerrarChat()" title="Volver a los chats">‹</button>
       <div class="info"><b>${esc(c.nombre)||'Sin nombre'}</b> <a href="https://wa.me/${c.numero}" target="_blank" style="font-size:13px">${fmtNum(c.numero)}</a>
         <small>${c.humano?'👤 Modo asesor: el bot no responde hasta '+hora(c.humano_hasta):'🤖 El bot está respondiendo'} · ${c.ventana_abierta?'<span class="ok">ventana 24 h abierta</span>':'<span class="no">fuera de 24 h</span>'}</small></div>
       <select style="width:auto" onchange="guardarContacto('${c.numero}',{etiqueta:this.value})">${opciones}</select>
@@ -487,7 +522,7 @@ async function abrirChat(numero, silencioso){
     </div>
     <div class="msgs" id="msgs">${msgs||'<div class="vacio">Sin mensajes.</div>'}</div>
     ${c.ventana_abierta
-      ? `<div class="resp"><textarea id="txtResp" rows="2" placeholder="Escribe como asesor… (al enviar, el bot se pausa ${pausaHoras} h con este cliente)">${esc(borrador)}</textarea><input type="file" id="fileAdj" style="display:none" accept="image/*,video/*,audio/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" onchange="enviarArchivo('${c.numero}', this)"><button class="sec" id="btnAdj" title="Enviar archivo: PDF, foto, video, audio o documento (lo que escribas en el cuadro va como texto del archivo)" onclick="document.getElementById('fileAdj').click()">📎 Archivo</button><button onclick="enviar('${c.numero}')">Enviar</button></div>`
+      ? `<div class="resp"><textarea id="txtResp" rows="2" placeholder="Escribe como asesor… (al enviar, el bot se pausa ${pausaHoras} h con este cliente)">${esc(borrador)}</textarea><input type="file" id="fileAdj" style="display:none" accept="image/*,video/*,audio/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" onchange="enviarArchivo('${c.numero}', this)"><button class="sec" id="btnAdj" title="Enviar archivo: PDF, foto, video, audio o documento (lo que escribas en el cuadro va como texto del archivo)" onclick="document.getElementById('fileAdj').click()">📎<span class="txt"> Archivo</span></button><button onclick="enviar('${c.numero}')">Enviar</button></div>`
       : `<div class="cerrada"><small><b>Este cliente lleva más de 24 h sin escribir.</b> WhatsApp solo permite enviarle una <b>plantilla aprobada</b>. Cuando él responda, podrás escribirle libre.</small>
           <div class="f">${selectPlantillas('plChat','plChatVars')}<button class="oro" onclick="enviarPlantillaChat('${c.numero}')">Enviar plantilla</button></div><div id="plChatVars" class="plVars"></div></div>`}`;
   const ps=document.getElementById('plChat');
@@ -507,14 +542,14 @@ async function enviarArchivo(numero, input){
   const f=input.files && input.files[0]; if(!f) return;
   const t=document.getElementById('txtResp'); const b=document.getElementById('btnAdj');
   const fd=new FormData(); fd.append('numero',numero); fd.append('archivo',f); if(t && t.value.trim()) fd.append('texto',t.value.trim());
-  b.disabled=true; const antes=b.textContent; b.textContent='Enviando…'; toast('Enviando '+f.name+'…');
+  b.disabled=true; const antes=b.innerHTML; b.textContent='…'; toast('Enviando '+f.name+'…');
   try{
     const r=await fetch('/api/enviar-archivo',{method:'POST',headers:{'X-Clave':CLAVE},body:fd});
     if(r.status===401){ salir(); throw new Error('Clave incorrecta'); }
     const j=await r.json().catch(()=>({}));
     if(!r.ok) throw new Error(j.error||('Error '+r.status));
     if(t) t.value=''; toast('Archivo enviado'); await abrirChat(numero); await cargar();
-  }catch(e){ toast('No se pudo enviar el archivo: '+e.message); b.disabled=false; b.textContent=antes; }
+  }catch(e){ toast('No se pudo enviar el archivo: '+e.message); b.disabled=false; b.innerHTML=antes; }
   input.value='';
 }
 async function modo(numero, m){ await api('/api/modo',{method:'POST',body:JSON.stringify({numero,modo:m})}); abrirChat(numero); cargar(); }
