@@ -35,6 +35,7 @@ import json
 import time
 import html
 import base64
+import mimetypes
 import threading
 import traceback
 from contextlib import contextmanager
@@ -1239,6 +1240,98 @@ def _enviar_desde_panel(numero: str, d: dict):
                        "una plantilla aprobada."), ""
     ok, err = enviar_mensaje(numero, texto)
     return ok, err, texto
+
+
+# ---------------------------------------------------------------
+# Enviar archivos desde el panel (PDF, fotos, videos, audios, documentos)
+# El archivo se sube primero a WhatsApp (Meta) y se envía por su id, así no
+# depende de que Meta descargue un link.
+# ---------------------------------------------------------------
+TIPOS_IMAGEN_WA = ("image/jpeg", "image/png")
+TIPOS_VIDEO_WA = ("video/mp4", "video/3gpp")
+TIPOS_AUDIO_WA = ("audio/aac", "audio/amr", "audio/mpeg", "audio/mp4", "audio/ogg")
+LIMITE_WA = {"image": 5, "video": 16, "audio": 16, "document": 100}   # MB, límites de WhatsApp
+MAX_GUARDAR_PANEL = 15 * 1024 * 1024   # hasta 15 MB se guarda copia para verlo en el panel
+
+
+def subir_media_meta(datos: bytes, mime: str, nombre: str):
+    """Sube un archivo a la Cloud API. Devuelve (media_id, error)."""
+    try:
+        r = requests.post(f"https://graph.facebook.com/v21.0/{PHONE_NUMBER_ID}/media",
+                          headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}"},
+                          data={"messaging_product": "whatsapp", "type": mime},
+                          files={"file": (nombre, datos, mime)}, timeout=90)
+        if r.ok and r.json().get("id"):
+            return r.json()["id"], ""
+        try:
+            err = r.json().get("error", {}).get("message", r.text)
+        except Exception:
+            err = r.text
+        print("Error subiendo media a Meta:", r.status_code, err)
+        return None, f"{r.status_code}: {err}"[:300]
+    except Exception as e:
+        print("Excepción subiendo media:", e)
+        return None, str(e)[:300]
+
+
+@app.post("/api/enviar-archivo")
+def api_enviar_archivo():
+    numero = (request.form.get("numero") or "").strip()
+    archivo = request.files.get("archivo")
+    texto = (request.form.get("texto") or "").strip()
+    if not numero or not archivo:
+        return jsonify(error="Falta el número o el archivo"), 400
+    c = q("SELECT * FROM contactos WHERE numero=%s", (numero,), "one")
+    uc = (c or {}).get("ultimo_cliente") or 0
+    if not uc or time.time() - uc >= VENTANA_24H:
+        return jsonify(error="Este cliente lleva más de 24 h sin escribir: WhatsApp solo permite enviarle "
+                             "una plantilla aprobada, no archivos."), 400
+
+    datos = archivo.read()
+    nombre = os.path.basename(archivo.filename or "archivo") or "archivo"
+    mime = (archivo.mimetype or "").split(";")[0].lower()
+    if not mime or mime == "application/octet-stream":
+        mime = mimetypes.guess_type(nombre)[0] or "application/octet-stream"
+    if mime in TIPOS_IMAGEN_WA:
+        tipo_wa = "image"
+    elif mime in TIPOS_VIDEO_WA:
+        tipo_wa = "video"
+    elif mime in TIPOS_AUDIO_WA:
+        tipo_wa = "audio"
+    else:
+        tipo_wa = "document"   # PDF, Word, Excel y cualquier otro formato van como documento
+    if len(datos) > LIMITE_WA[tipo_wa] * 1024 * 1024:
+        return jsonify(error=f"El archivo pesa más de {LIMITE_WA[tipo_wa]} MB, el máximo que permite "
+                             "WhatsApp para este tipo."), 400
+
+    media_id, err = subir_media_meta(datos, mime, nombre)
+    if not media_id:
+        return jsonify(error="WhatsApp no aceptó el archivo: " + err), 502
+    cuerpo = {"id": media_id}
+    if tipo_wa == "document":
+        cuerpo["filename"] = nombre
+    if texto and tipo_wa != "audio":
+        cuerpo["caption"] = texto
+    ok, err = _post_meta({"messaging_product": "whatsapp", "to": numero, "type": tipo_wa, tipo_wa: cuerpo},
+                         timeout=30)
+    if not ok:
+        return jsonify(error=err), 502
+
+    clase = {"image": "imagen", "audio": "audio"}.get(tipo_wa, "documento")
+    guardado = None
+    if len(datos) <= MAX_GUARDAR_PANEL:
+        try:
+            q("""INSERT INTO media (id, numero, ts, tipo, mime, nombre, datos) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                 ON CONFLICT (id) DO NOTHING""",
+              (media_id, numero, time.time(), clase, mime, nombre, base64.b64encode(datos).decode()))
+            guardado = media_id
+        except Exception as e:
+            print("No se pudo guardar copia del archivo enviado:", e)
+    with lock:
+        contacto(numero)
+        registrar(numero, "asesor", texto or f"📎 {nombre}", guardado, clase if guardado else None)
+        actualizar(numero, humano_hasta=time.time() + PAUSA_ASESOR, cerrado=1)
+    return jsonify(ok=True)
 
 
 @app.post("/api/iniciar")
